@@ -105,3 +105,51 @@ export function computeDuplicateNameLeadsCount(leads: LeadItem[]): number {
   ).length;
 }
 
+/**
+ * Computes a frequency map of branches across a lead list.
+ */
+export function computeBranchCounts(leads: LeadItem[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const lead of leads) {
+    if (lead.branch) {
+      const b = lead.branch.trim().toLowerCase();
+      if (b) counts.set(b, (counts.get(b) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
+ * Computes a frequency map of utm_source values across a lead list.
+ */
+export function computeUtmSourceCounts(leads: LeadItem[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const lead of leads) {
+    if (lead.utm_source) {
+      const s = lead.utm_source.trim().toLowerCase();
+      if (s) counts.set(s, (counts.get(s) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
+ * Returns branch occurrence count prioritizing backend response fields before client-side counts.
+ */
+export function getLeadBranchCount(lead: LeadItem, branchCounts?: Map<string, number>): number {
+  if (lead.branch_count && lead.branch_count > 0) return lead.branch_count;
+  if (lead.branch_duplicate_count && lead.branch_duplicate_count > 0) return lead.branch_duplicate_count;
+  if (!lead.branch || !branchCounts) return 0;
+  return branchCounts.get(lead.branch.trim().toLowerCase()) || 0;
+}
+
+/**
+ * Returns utm_source occurrence count prioritizing backend response fields before client-side counts.
+ */
+export function getLeadUtmSourceCount(lead: LeadItem, utmCounts?: Map<string, number>): number {
+  if (lead.utm_source_count && lead.utm_source_count > 0) return lead.utm_source_count;
+  if (lead.utm_count && lead.utm_count > 0) return lead.utm_count;
+  if (!lead.utm_source || !utmCounts) return 0;
+  return utmCounts.get(lead.utm_source.trim().toLowerCase()) || 0;
+}
+

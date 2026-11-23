@@ -526,4 +526,44 @@ describe('LeadsComponent', () => {
       expect(component.isLeadTest(component.leads[1])).toBe(false);
     });
   });
+
+  describe('Branch & UTM Source Occurrences and Filtering', () => {
+    it('should compute and return branch counts from backend fields or client list', () => {
+      const leadWithBackendCount = { id: 1, branch: 'Salt Lake', branch_count: 5 } as any;
+      expect(component.getBranchCount(leadWithBackendCount)).toBe(5);
+
+      component.branchCounts = new Map([['salt lake', 3]]);
+      const leadWithoutBackend = { id: 2, branch: 'Salt Lake' } as any;
+      expect(component.getBranchCount(leadWithoutBackend)).toBe(3);
+    });
+
+    it('should compute and return utm_source counts from backend fields or client list', () => {
+      const leadWithBackendCount = { id: 1, utm_source: 'google', utm_source_count: 4 } as any;
+      expect(component.getUtmSourceCount(leadWithBackendCount)).toBe(4);
+
+      component.utmSourceCounts = new Map([['google', 2]]);
+      const leadWithoutBackend = { id: 2, utm_source: 'Google' } as any;
+      expect(component.getUtmSourceCount(leadWithoutBackend)).toBe(2);
+    });
+
+    it('should filter by branch when clicking branch badge', () => {
+      component.selectedModuleKey = 'wbnarayanaschools';
+      const fetchSpy = vi.spyOn(component as any, 'fetchLeads');
+      component.filterByBranch('Salt Lake');
+
+      expect(component.backendFilters.branch).toBe('Salt Lake');
+      expect(component.currentPage).toBe(1);
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+
+    it('should filter by utm_source when clicking utm_source badge', () => {
+      component.selectedModuleKey = 'wbnarayanaschools';
+      const fetchSpy = vi.spyOn(component as any, 'fetchLeads');
+      component.filterByUtmSource('facebook');
+
+      expect(component.backendFilters.utm_source).toBe('facebook');
+      expect(component.currentPage).toBe(1);
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+  });
 });

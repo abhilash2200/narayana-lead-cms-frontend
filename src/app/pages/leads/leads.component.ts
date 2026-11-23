@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  HostListener,
-  OnDestroy,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -16,46 +8,13 @@ import { Subscription } from 'rxjs';
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { TopbarComponent } from '../../components/topbar/topbar.component';
 import { DateRangePickerComponent } from '../../components/date-range-picker/date-range-picker.component';
-import {
-  LeadFilterOptions,
-  LeadItem,
-  LeadMeta,
-  LeadModule,
-  LeadQueryParams,
-  LeadService,
-} from '../../services/lead.service';
-import {
-  computeDuplicateNameLeadsCount,
-  computeDuplicatePhoneLeadsCount,
-  isTestLead,
-} from './utils/lead-filters.util';
-import {
-  BACKEND_SORTABLE_COLUMNS,
-  ColumnConfig,
-  DEFAULT_COL_WIDTHS,
-  DEFAULT_LEAD_COLUMNS,
-  FILTER_KEY_TO_PARAM_MAP,
-} from './models/lead-columns.config';
+import { LeadFilterOptions, LeadItem, LeadMeta, LeadModule, LeadQueryParams, LeadService } from '../../services/lead.service';
+import { computeBranchCounts, computeDuplicateNameLeadsCount, computeDuplicatePhoneLeadsCount, computeUtmSourceCounts, getLeadBranchCount, getLeadUtmSourceCount, isTestLead } from './utils/lead-filters.util';
+import { BACKEND_SORTABLE_COLUMNS, ColumnConfig, DEFAULT_COL_WIDTHS, DEFAULT_LEAD_COLUMNS, FILTER_KEY_TO_PARAM_MAP } from './models/lead-columns.config';
 import { LeadColumnManager } from './utils/lead-column-manager';
-import {
-  BackendLeadFilters,
-  DynamicFilterOptionGroup,
-} from './models/lead-filter.types';
-import {
-  buildAdvancedFilterGroups,
-  computeActiveAdvancedFilterCount,
-  computeActiveBackendFilterCount,
-  computeHasActiveFilters,
-  constructLeadQueryParams,
-  cycleSortOrder,
-  formatFilterLabel,
-} from './utils/lead-query.builder';
-import {
-  computeDisplayedPages,
-  computeSerialNumber,
-  executeLeadExport,
-  extractCellValue,
-} from './utils/lead-table.util';
+import { BackendLeadFilters, DynamicFilterOptionGroup } from './models/lead-filter.types';
+import { buildAdvancedFilterGroups, computeActiveAdvancedFilterCount, computeActiveBackendFilterCount, computeHasActiveFilters, constructLeadQueryParams, cycleSortOrder, formatFilterLabel } from './utils/lead-query.builder';
+import { computeDisplayedPages, computeSerialNumber, executeLeadExport, extractCellValue } from './utils/lead-table.util';
 import { LeadDetailDrawerComponent } from './components/lead-detail-drawer/lead-detail-drawer.component';
 import { LeadColumnsDropdownComponent } from './components/lead-columns-dropdown/lead-columns-dropdown.component';
 import { LeadDataCoordinator } from './services/lead-data.coordinator';
@@ -66,15 +25,7 @@ export type { ColumnConfig, BackendLeadFilters, DynamicFilterOptionGroup };
   selector: 'app-leads',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    CommonModule,
-    FormsModule,
-    TopbarComponent,
-    SidebarComponent,
-    DateRangePickerComponent,
-    LeadDetailDrawerComponent,
-    LeadColumnsDropdownComponent,
-  ],
+  imports: [CommonModule, FormsModule, TopbarComponent, SidebarComponent, DateRangePickerComponent, LeadDetailDrawerComponent, LeadColumnsDropdownComponent],
   templateUrl: './leads.component.html',
 })
 export class LeadsComponent implements OnInit, OnDestroy {
@@ -99,6 +50,8 @@ export class LeadsComponent implements OnInit, OnDestroy {
   // Leads list & pagination
   leads: LeadItem[] = [];
   meta: LeadMeta = { page: 1, per_page: 25, total: 0, filtered: 0, total_pages: 1 };
+  branchCounts = new Map<string, number>();
+  utmSourceCounts = new Map<string, number>();
   isLoadingLeads = false;
   loadError = '';
   cachedDisplayedPages: number[] = [];
@@ -128,17 +81,9 @@ export class LeadsComponent implements OnInit, OnDestroy {
   showMoreFilters = false;
 
   backendFilters: BackendLeadFilters = {
-    otp_validation: '',
-    city: '',
-    branch: '',
-    class: '',
-    board: '',
-    class_category: '',
-    reservation_type: '',
-    redirect_from: '',
-    utm_source: '',
-    utm_medium: '',
-    utm_campaign: '',
+    otp_validation: '', city: '', branch: '', class: '', board: '',
+    class_category: '', reservation_type: '', redirect_from: '',
+    utm_source: '', utm_medium: '', utm_campaign: '',
   };
 
   readonly backendSortableColumns = BACKEND_SORTABLE_COLUMNS;
@@ -189,6 +134,8 @@ export class LeadsComponent implements OnInit, OnDestroy {
         this.isLoadingLeads = false;
         this.leads = data;
         this.meta = meta;
+        this.branchCounts = computeBranchCounts(data);
+        this.utmSourceCounts = computeUtmSourceCounts(data);
         this.coordinator.setCache(key, { leads: data, meta });
         this.updateDisplayedPages();
         this.cdr.markForCheck();
@@ -346,6 +293,8 @@ export class LeadsComponent implements OnInit, OnDestroy {
       const cached = this.coordinator.getCache(cacheKey)!;
       this.leads = cached.leads;
       this.meta = cached.meta;
+      this.branchCounts = computeBranchCounts(cached.leads);
+      this.utmSourceCounts = computeUtmSourceCounts(cached.leads);
       this.updateDisplayedPages();
       this.cdr.markForCheck();
       return;
@@ -408,15 +357,9 @@ export class LeadsComponent implements OnInit, OnDestroy {
   }
 
   resetFilters(): void {
-    this.searchTerm = '';
-    this.excludeSearchTerm = '';
+    this.searchTerm = this.excludeSearchTerm = this.exactName = this.exactPhone = this.dateFrom = this.dateTo = '';
     this.excludeTest = false;
-    this.exactName = '';
-    this.exactPhone = '';
-    this.phoneMode = 'all';
-    this.nameMode = 'all';
-    this.dateFrom = '';
-    this.dateTo = '';
+    this.phoneMode = this.nameMode = 'all';
     this.sortKey = 'id';
     this.sortOrder = 'desc';
     this.resetBackendFilters();
@@ -479,10 +422,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.toastService.info(`Inspecting all records for phone: ${this.exactPhone}`);
   }
 
-  clearExactPhoneFilter(): void {
-    this.exactPhone = '';
-    this.onFilterTrigger();
-  }
+  clearExactPhoneFilter(): void { this.exactPhone = ''; this.onFilterTrigger(); }
 
   inspectDuplicateName(name: string, event?: MouseEvent): void {
     event?.stopPropagation();
@@ -493,9 +433,25 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.toastService.info(`Inspecting all records for name: ${this.exactName}`);
   }
 
-  clearExactNameFilter(): void {
-    this.exactName = '';
+  clearExactNameFilter(): void { this.exactName = ''; this.onFilterTrigger(); }
+
+  getBranchCount(lead: LeadItem): number { return getLeadBranchCount(lead, this.branchCounts); }
+  getUtmSourceCount(lead: LeadItem): number { return getLeadUtmSourceCount(lead, this.utmSourceCounts); }
+
+  filterByBranch(branch?: string, event?: MouseEvent): void {
+    event?.stopPropagation();
+    if (!branch) return;
+    this.backendFilters.branch = branch.trim();
     this.onFilterTrigger();
+    this.toastService.info(`Filtered by branch: ${branch.trim()}`);
+  }
+
+  filterByUtmSource(source?: string, event?: MouseEvent): void {
+    event?.stopPropagation();
+    if (!source) return;
+    this.backendFilters.utm_source = source.trim();
+    this.onFilterTrigger();
+    this.toastService.info(`Filtered by UTM source: ${source.trim()}`);
   }
 
   get activeBackendFilterCount(): number {

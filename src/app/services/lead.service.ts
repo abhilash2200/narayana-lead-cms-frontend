@@ -25,6 +25,10 @@ export interface LeadItem {
   name_duplicate_count?: number;
   name_occurrence_no?: number;
   is_name_duplicate?: boolean;
+  branch_count?: number;
+  branch_duplicate_count?: number;
+  utm_source_count?: number;
+  utm_count?: number;
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
