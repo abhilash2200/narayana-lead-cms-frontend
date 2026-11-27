@@ -134,6 +134,20 @@ export function computeUtmSourceCounts(leads: LeadItem[]): Map<string, number> {
 }
 
 /**
+ * Computes a frequency map of class values across a lead list.
+ */
+export function computeClassCounts(leads: LeadItem[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const lead of leads) {
+    if (lead.class) {
+      const c = lead.class.trim().toLowerCase();
+      if (c) counts.set(c, (counts.get(c) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
  * Returns branch occurrence count prioritizing backend response fields before client-side counts.
  */
 export function getLeadBranchCount(lead: LeadItem, branchCounts?: Map<string, number>): number {
@@ -141,6 +155,16 @@ export function getLeadBranchCount(lead: LeadItem, branchCounts?: Map<string, nu
   if (lead.branch_duplicate_count && lead.branch_duplicate_count > 0) return lead.branch_duplicate_count;
   if (!lead.branch || !branchCounts) return 0;
   return branchCounts.get(lead.branch.trim().toLowerCase()) || 0;
+}
+
+/**
+ * Returns class occurrence count prioritizing backend response fields before client-side counts.
+ */
+export function getLeadClassCount(lead: LeadItem, classCounts?: Map<string, number>): number {
+  if (lead.class_count && lead.class_count > 0) return lead.class_count;
+  if (lead.class_duplicate_count && lead.class_duplicate_count > 0) return lead.class_duplicate_count;
+  if (!lead.class || !classCounts) return 0;
+  return classCounts.get(lead.class.trim().toLowerCase()) || 0;
 }
 
 /**

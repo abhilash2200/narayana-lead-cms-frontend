@@ -507,6 +507,18 @@
                   </div>
                 </td>
                 }
+                @case ('class') {
+                <td class="whitespace-nowrap px-2.5 py-1.5 text-[13px] text-slate-700">
+                  <div class="flex items-center gap-1.5">
+                    <span>{{ lead.class || '—' }}</span>
+                    @if (lead.class && getClassCount(lead) > 1) {
+                      <button type="button" (click)="filterByClass(lead.class, $event)"
+                        class="inline-flex items-center rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700 transition cursor-pointer"
+                        [title]="'Click to filter by class: ' + lead.class">{{ getClassCount(lead) }}x</button>
+                    }
+                  </div>
+                </td>
+                }
                 @case ('utm_source') {
                 <td class="whitespace-nowrap px-2.5 py-1.5">
                   <div class="flex items-center gap-1.5">

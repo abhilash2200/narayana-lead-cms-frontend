@@ -27,6 +27,8 @@ export interface LeadItem {
   is_name_duplicate?: boolean;
   branch_count?: number;
   branch_duplicate_count?: number;
+  class_count?: number;
+  class_duplicate_count?: number;
   utm_source_count?: number;
   utm_count?: number;
   utm_source?: string;

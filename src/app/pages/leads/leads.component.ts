@@ -9,7 +9,7 @@ import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { TopbarComponent } from '../../components/topbar/topbar.component';
 import { DateRangePickerComponent } from '../../components/date-range-picker/date-range-picker.component';
 import { LeadFilterOptions, LeadItem, LeadMeta, LeadModule, LeadQueryParams, LeadService } from '../../services/lead.service';
-import { computeBranchCounts, computeDuplicateNameLeadsCount, computeDuplicatePhoneLeadsCount, computeUtmSourceCounts, getLeadBranchCount, getLeadUtmSourceCount, isTestLead } from './utils/lead-filters.util';
+import { computeBranchCounts, computeClassCounts, computeDuplicateNameLeadsCount, computeDuplicatePhoneLeadsCount, computeUtmSourceCounts, getLeadBranchCount, getLeadClassCount, getLeadUtmSourceCount, isTestLead } from './utils/lead-filters.util';
 import { BACKEND_SORTABLE_COLUMNS, ColumnConfig, DEFAULT_COL_WIDTHS, DEFAULT_LEAD_COLUMNS, FILTER_KEY_TO_PARAM_MAP } from './models/lead-columns.config';
 import { LeadColumnManager } from './utils/lead-column-manager';
 import { BackendLeadFilters, DynamicFilterOptionGroup } from './models/lead-filter.types';
@@ -52,6 +52,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   meta: LeadMeta = { page: 1, per_page: 25, total: 0, filtered: 0, total_pages: 1 };
   branchCounts = new Map<string, number>();
   utmSourceCounts = new Map<string, number>();
+  classCounts = new Map<string, number>();
   isLoadingLeads = false;
   loadError = '';
   cachedDisplayedPages: number[] = [];
@@ -136,6 +137,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
         this.meta = meta;
         this.branchCounts = computeBranchCounts(data);
         this.utmSourceCounts = computeUtmSourceCounts(data);
+        this.classCounts = computeClassCounts(data);
         this.coordinator.setCache(key, { leads: data, meta });
         this.updateDisplayedPages();
         this.cdr.markForCheck();
@@ -295,6 +297,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
       this.meta = cached.meta;
       this.branchCounts = computeBranchCounts(cached.leads);
       this.utmSourceCounts = computeUtmSourceCounts(cached.leads);
+      this.classCounts = computeClassCounts(cached.leads);
       this.updateDisplayedPages();
       this.cdr.markForCheck();
       return;
@@ -437,6 +440,15 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   getBranchCount(lead: LeadItem): number { return getLeadBranchCount(lead, this.branchCounts); }
   getUtmSourceCount(lead: LeadItem): number { return getLeadUtmSourceCount(lead, this.utmSourceCounts); }
+  getClassCount(lead: LeadItem): number { return getLeadClassCount(lead, this.classCounts); }
+
+  filterByClass(className?: string, event?: MouseEvent): void {
+    event?.stopPropagation();
+    if (!className) return;
+    this.backendFilters.class = className.trim();
+    this.onFilterTrigger();
+    this.toastService.info(`Filtered by class: ${className.trim()}`);
+  }
 
   filterByBranch(branch?: string, event?: MouseEvent): void {
     event?.stopPropagation();

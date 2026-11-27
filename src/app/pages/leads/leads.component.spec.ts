@@ -565,5 +565,21 @@ describe('LeadsComponent', () => {
       expect(component.currentPage).toBe(1);
       expect(fetchSpy).toHaveBeenCalled();
     });
+
+    it('should compute and return class counts and filter by class', () => {
+      const leadWithBackend = { id: 1, class: 'Class X', class_count: 6 } as any;
+      expect(component.getClassCount(leadWithBackend)).toBe(6);
+
+      component.classCounts = new Map([['class x', 4]]);
+      const leadWithoutBackend = { id: 2, class: 'Class X' } as any;
+      expect(component.getClassCount(leadWithoutBackend)).toBe(4);
+
+      component.selectedModuleKey = 'wbnarayanaschools';
+      const fetchSpy = vi.spyOn(component as any, 'fetchLeads');
+      component.filterByClass('Class X');
+      expect(component.backendFilters.class).toBe('Class X');
+      expect(component.currentPage).toBe(1);
+      expect(fetchSpy).toHaveBeenCalled();
+    });
   });
 });
