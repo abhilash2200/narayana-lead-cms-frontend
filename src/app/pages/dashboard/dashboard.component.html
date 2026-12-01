@@ -1,289 +1,57 @@
 <div class="min-h-screen bg-slate-50 text-slate-900">
-  <!-- SIDEBAR -->
   <app-sidebar></app-sidebar>
 
-  <!-- MAIN -->
   <main class="lg:ml-[230px]">
-    <!-- TOPBAR -->
-    <app-topbar title="Ads Management & CRM Analytics" subtitle="Real-time Lead Inflow, Quality Breakdown & Campaign Attribution"></app-topbar>
+    <app-topbar title="Dashboard" subtitle="CMS & Lead Workspace Overview"></app-topbar>
 
-    <!-- CONTENT WRAPPER -->
-    <div class="w-full p-3.5 sm:p-5 space-y-4">
+    <div class="w-full p-4 sm:p-6 space-y-5">
 
-      <!-- ======================================================== -->
-      <!-- 1. ADS COMMAND & CONTROL HEADER                          -->
-      <!-- ======================================================== -->
-      <section class="relative z-20 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs">
-        
-        <!-- ROW 1: HEADER & DATA SOURCE (MODULE) SWITCHER -->
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-slate-100 pb-4">
-          
-          <!-- Title & Live Status -->
-          <div class="flex items-center gap-3.5">
-            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-[#7158e2] text-white shadow-xs">
-              <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            </div>
+      <!-- WELCOME HEADER -->
+      <section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">{{ todayFormattedDate }}</p>
+          <h1 class="mt-1 text-xl font-bold tracking-tight text-slate-900">Welcome back, {{ userName }}</h1>
+          <p class="mt-1 text-xs text-slate-500">
+            Select a workspace module below to manage leads, landing pages, documents, and campus configuration.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a routerLink="/leads"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 transition">
+            <span>Open Lead List</span>
+            <span aria-hidden="true">→</span>
+          </a>
+          <a routerLink="/dynamic-pages/add"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition">
+            <span>+ Create Page</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- WORKSPACE SHORTCUTS -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        @for (item of shortcuts; track item.route) {
+          <a [routerLink]="item.route"
+            class="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition hover:border-indigo-300 hover:shadow-sm">
             <div>
-              <div class="flex items-center gap-2">
-                <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-                  Ads Performance & Quality Dashboard
-                </h1>
-                <span
-                  class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10px] font-extrabold shadow-2xs">
-                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Live API Feed</span>
-                </span>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">
-                {{ todayFormattedDate }} • Active Lead Inflow Monitoring
+              <span [class]="'inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ' + item.accentClass">
+                Workspace
+              </span>
+              <h2 class="mt-3 text-sm font-bold text-slate-900 group-hover:text-indigo-700 transition">
+                {{ item.title }}
+              </h2>
+              <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+                {{ item.description }}
               </p>
             </div>
-          </div>
 
-          <!-- Module Selector & Quick Actions -->
-          <div class="flex flex-wrap items-center gap-2.5">
-            
-            <!-- MODULE / DATA SOURCE SWITCHER -->
-            <div class="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-1.5 shadow-2xs">
-              <label for="module-select" class="text-xs font-bold text-indigo-900 whitespace-nowrap flex items-center gap-1">
-                <svg class="h-3.5 w-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-                Data Source:
-              </label>
-
-              <select id="module-select" [(ngModel)]="filterState.selectedModuleKey" (ngModelChange)="onModuleChange()"
-                [disabled]="isLoadingModules"
-                class="h-8 rounded-lg border border-indigo-200 bg-white pl-2.5 pr-7 text-xs font-bold text-indigo-950 shadow-2xs outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 cursor-pointer">
-                <option [value]="allModulesKey">All Modules</option>
-                @for (mod of modules; track mod.key) {
-                  <option [value]="mod.key">{{ mod.label }}</option>
-                }
-              </select>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
+              <span>{{ item.actionLabel }}</span>
+              <span class="transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
             </div>
-
-            <!-- Manage in Leads Table -->
-            <button type="button" (click)="navigateToLeads()"
-              class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900">
-              <svg class="h-3.5 w-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-              <span>Open in Leads List</span>
-            </button>
-
-            <!-- Export CSV -->
-            <button type="button" (click)="exportSummary()" title="Export Filtered Leads as CSV"
-              class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900">
-              <svg class="h-3.5 w-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Export CSV</span>
-            </button>
-
-          </div>
-
-        </div>
-
-        <!-- ROW 2: FILTERS (DATE PRESETS, DATE RANGE, COURSE, HYGIENE TOGGLES) -->
-        <div class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          
-          <!-- LEFT: Timeframe Presets & Custom Date Picker -->
-          <div class="flex flex-wrap items-center gap-2">
-            
-            <!-- Preset Buttons -->
-            <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 shadow-2xs">
-              <button type="button" (click)="setTimeframe('today')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.timeframe === 'today'"
-                [class.text-indigo-600]="filterState.timeframe === 'today'"
-                [class.shadow-2xs]="filterState.timeframe === 'today'"
-                [class.text-slate-600]="filterState.timeframe !== 'today'">
-                Today
-              </button>
-              <button type="button" (click)="setTimeframe('yesterday')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.timeframe === 'yesterday'"
-                [class.text-indigo-600]="filterState.timeframe === 'yesterday'"
-                [class.shadow-2xs]="filterState.timeframe === 'yesterday'"
-                [class.text-slate-600]="filterState.timeframe !== 'yesterday'">
-                Yesterday
-              </button>
-              <button type="button" (click)="setTimeframe('7d')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.timeframe === '7d'"
-                [class.text-indigo-600]="filterState.timeframe === '7d'"
-                [class.shadow-2xs]="filterState.timeframe === '7d'"
-                [class.text-slate-600]="filterState.timeframe !== '7d'">
-                7D
-              </button>
-              <button type="button" (click)="setTimeframe('30d')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.timeframe === '30d'"
-                [class.text-indigo-600]="filterState.timeframe === '30d'"
-                [class.shadow-2xs]="filterState.timeframe === '30d'"
-                [class.text-slate-600]="filterState.timeframe !== '30d'">
-                30D
-              </button>
-              <button type="button" (click)="setTimeframe('this_month')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.timeframe === 'this_month'"
-                [class.text-indigo-600]="filterState.timeframe === 'this_month'"
-                [class.shadow-2xs]="filterState.timeframe === 'this_month'"
-                [class.text-slate-600]="filterState.timeframe !== 'this_month'">
-                This Month
-              </button>
-            </div>
-
-            <!-- Custom Calendar Picker -->
-            <div class="relative z-30">
-              <app-date-range-picker
-                [startDate]="filterState.dateFrom"
-                [endDate]="filterState.dateTo"
-                placeholder="Custom date range..."
-                (rangeChange)="onCustomDateRangeChange($event)" />
-            </div>
-
-          </div>
-
-          <!-- RIGHT: Course Filter & Hygiene Controls -->
-          <div class="flex flex-wrap items-center gap-2.5">
-
-            <!-- COURSE-WISE FILTER (Requirement #3) -->
-            <div class="flex items-center gap-1.5">
-              <label for="course-filter" class="text-xs font-semibold text-slate-500 whitespace-nowrap">
-                Course:
-              </label>
-              <select id="course-filter" [(ngModel)]="filterState.selectedCourse" (ngModelChange)="onCourseFilterChange($event)"
-                class="h-9 min-w-[140px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-2xs outline-none transition focus:border-indigo-500 cursor-pointer">
-                <option value="">All Courses / Classes</option>
-                @for (c of calculationResult?.availableCourses || []; track c) {
-                  <option [value]="c">{{ c }}</option>
-                }
-              </select>
-            </div>
-
-            <!-- TEST LEADS FILTER TOGGLE (Requirement #4) -->
-            <button type="button" (click)="toggleExcludeTest()"
-              class="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition shadow-2xs"
-              [class.border-emerald-200]="filterState.excludeTest"
-              [class.bg-emerald-50]="filterState.excludeTest"
-              [class.text-emerald-800]="filterState.excludeTest"
-              [class.border-slate-200]="!filterState.excludeTest"
-              [class.bg-white]="!filterState.excludeTest"
-              [class.text-slate-600]="!filterState.excludeTest"
-              title="Toggle to include or remove test/dummy leads from all calculations">
-              <span class="h-2 w-2 rounded-full" [class.bg-emerald-500]="filterState.excludeTest" [class.bg-slate-300]="!filterState.excludeTest"></span>
-              <span>{{ filterState.excludeTest ? 'Test Leads Hidden' : 'Test Leads Included' }}</span>
-            </button>
-
-            <!-- DUPLICATE LEADS FILTER TOGGLE (Requirement #5) -->
-            <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 shadow-2xs" title="Filter unique prospects vs tracking duplicate submissions">
-              <button type="button" (click)="setDuplicateMode('unique_only')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.duplicateMode === 'unique_only'"
-                [class.text-indigo-600]="filterState.duplicateMode === 'unique_only'"
-                [class.shadow-2xs]="filterState.duplicateMode === 'unique_only'"
-                [class.text-slate-600]="filterState.duplicateMode !== 'unique_only'">
-                Unique Only
-              </button>
-              <button type="button" (click)="setDuplicateMode('all')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.duplicateMode === 'all'"
-                [class.text-indigo-600]="filterState.duplicateMode === 'all'"
-                [class.shadow-2xs]="filterState.duplicateMode === 'all'"
-                [class.text-slate-600]="filterState.duplicateMode !== 'all'">
-                All Leads
-              </button>
-              <button type="button" (click)="setDuplicateMode('duplicates_only')"
-                class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                [class.bg-white]="filterState.duplicateMode === 'duplicates_only'"
-                [class.text-amber-700]="filterState.duplicateMode === 'duplicates_only'"
-                [class.shadow-2xs]="filterState.duplicateMode === 'duplicates_only'"
-                [class.text-slate-600]="filterState.duplicateMode !== 'duplicates_only'">
-                Duplicates
-              </button>
-            </div>
-
-          </div>
-
-        </div>
-
-      </section>
-
-      <!-- ERROR BANNER -->
-      @if (loadError) {
-      <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700 flex items-center justify-between">
-        <span>{{ loadError }}</span>
-        <button type="button" (click)="fetchLeadsForModule()" class="underline hover:text-red-900 font-bold">Retry</button>
-      </div>
-      }
-
-      <!-- ======================================================== -->
-      <!-- 2. REPORTING MODE TOGGLE (TOTAL vs DAILY AVERAGE)        -->
-      <!-- ======================================================== -->
-      <section class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-indigo-100 bg-linear-to-r from-indigo-50/80 via-white to-purple-50/60 p-3 sm:px-4 shadow-2xs">
-        
-        <div class="flex items-center gap-2.5">
-          <span class="text-xs font-bold text-slate-800">
-            Reporting View:
-          </span>
-          <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
-            <button type="button" (click)="setReportMode('total')"
-              class="flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition"
-              [class.bg-indigo-600]="filterState.reportMode === 'total'"
-              [class.text-white]="filterState.reportMode === 'total'"
-              [class.text-slate-600]="filterState.reportMode !== 'total'">
-              <span>📊 Total Data Report</span>
-            </button>
-            <button type="button" (click)="setReportMode('average')"
-              class="flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition"
-              [class.bg-indigo-600]="filterState.reportMode === 'average'"
-              [class.text-white]="filterState.reportMode === 'average'"
-              [class.text-slate-600]="filterState.reportMode !== 'average'">
-              <span>📈 Daily Average Report</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="text-xs text-slate-500 font-medium">
-          @if (filterState.reportMode === 'total') {
-            <span>Showing cumulative counts for the selected period ({{ filterState.dateFrom }} to {{ filterState.dateTo }}).</span>
-          } @else {
-            <span>Showing normalized per-day averages across <strong>{{ calculationResult?.metrics?.calendarDaysCount ?? 1 }} calendar days</strong>.</span>
-          }
-        </div>
-
-      </section>
-
-      <!-- ======================================================== -->
-      <!-- 3 & 4. TODAY'S PULSE & PRIMARY KPI METRICS GRID          -->
-      <!-- ======================================================== -->
-      <app-dashboard-pulse-quality
-        [calculationResult]="calculationResult"
-        [filterState]="filterState" />
-
-      <!-- ======================================================== -->
-      <!-- 5. ANALYTICS & BREAKDOWNS (2-COLUMN GRID)                -->
-      <!-- ======================================================== -->
-      <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        
-        <!-- LEFT COLUMN: Trend Chart, Course Matrix, Hourly Heatmap & Campaign Attribution (8 COLS) -->
-        <app-dashboard-pacing-breakdowns
-          class="xl:col-span-8 min-w-0"
-          [calculationResult]="calculationResult"
-          [filterState]="filterState" />
-
-        <!-- RIGHT COLUMN: Funnel, Channel Attribution, Campus Inflow & Recent Inbound Leads (4 COLS) -->
-        <app-dashboard-attribution-sidebar
-          class="xl:col-span-4 min-w-0"
-          [calculationResult]="calculationResult"
-          (viewAllLeads)="navigateToLeads()" />
-
+          </a>
+        }
       </section>
 
     </div>

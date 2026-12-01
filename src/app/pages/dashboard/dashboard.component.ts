@@ -1,93 +1,29 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  OnDestroy,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { RouterLink } from '@angular/router';
 
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { TopbarComponent } from '../../components/topbar/topbar.component';
-import { DateRangePickerComponent } from '../../components/date-range-picker/date-range-picker.component';
-import { ToastService } from '../../core/services/toast.service';
-import { LeadItem, LeadModule, LeadService } from '../../services/lead.service';
-import {
-  AdsDashboardCalculationResult,
-  AdsDashboardFilterState,
-  AdsDuplicateFilterMode,
-  AdsReportingMode,
-  AdsTimeframePreset,
-} from './models/ads-dashboard.model';
-import {
-  calculateAdsDashboard,
-  formatLocalDateToYMD,
-} from './utils/ads-dashboard-calculator.util';
-import { ALL_MODULES_KEY } from '../leads/utils/lead-query.builder';
-import { exportLeadsToCsv } from '../lead-analysis/utils/lead-analysis-export.util';
-import { DashboardPulseQualityComponent } from './components/dashboard-pulse-quality/dashboard-pulse-quality.component';
-import { DashboardPacingBreakdownsComponent } from './components/dashboard-pacing-breakdowns/dashboard-pacing-breakdowns.component';
-import { DashboardAttributionSidebarComponent } from './components/dashboard-attribution-sidebar/dashboard-attribution-sidebar.component';
+import { AuthService } from '../../services/auth.service';
+
+interface WorkspaceShortcut {
+  title: string;
+  description: string;
+  route: string;
+  actionLabel: string;
+  accentClass: string;
+}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    CommonModule,
-    FormsModule,
-    TopbarComponent,
-    SidebarComponent,
-    DateRangePickerComponent,
-    DashboardPulseQualityComponent,
-    DashboardPacingBreakdownsComponent,
-    DashboardAttributionSidebarComponent,
-  ],
+  imports: [CommonModule, RouterLink, TopbarComponent, SidebarComponent],
   templateUrl: './dashboard.component.html',
 })
-export class DashboardComponent implements OnInit, OnDestroy {
-  private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
-  private readonly leadService = inject(LeadService);
-  protected readonly cdr = inject(ChangeDetectorRef);
+export class DashboardComponent {
+  private readonly authService = inject(AuthService);
 
-  private readonly MODULE_STORAGE_KEY = 'ads_dashboard_selected_module';
-  private modulesSub?: Subscription;
-  private fetchSub?: Subscription;
-  private loadedModuleKey = '';
-  private loadedDateFrom = '';
-  private loadedDateTo = '';
-  readonly allModulesKey = ALL_MODULES_KEY;
-
-  // Modules & Data State
-  modules: LeadModule[] = [];
-  isLoadingModules = false;
-  isLoadingLeads = false;
-  loadError = '';
-
-  // Raw leads cache for currently selected module
-  rawLeads: LeadItem[] = [];
-
-  // Filter & Control State (Default: Today view)
-  filterState: AdsDashboardFilterState = {
-    selectedModuleKey: ALL_MODULES_KEY,
-    timeframe: 'today',
-    dateFrom: '',
-    dateTo: '',
-    selectedCourse: '',
-    excludeTest: true,
-    duplicateMode: 'unique_only',
-    reportMode: 'total',
-  };
-
-  // Calculation Results
-  calculationResult: AdsDashboardCalculationResult | null = null;
-
-  // UI helpers
   readonly todayFormattedDate = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
     day: 'numeric',
@@ -95,251 +31,53 @@ export class DashboardComponent implements OnInit, OnDestroy {
     year: 'numeric',
   }).format(new Date());
 
-  ngOnInit(): void {
-    const today = formatLocalDateToYMD(new Date());
-    this.filterState.dateFrom = today;
-    this.filterState.dateTo = today;
-    this.loadModules();
-  }
+  readonly shortcuts: WorkspaceShortcut[] = [
+    {
+      title: 'Lead List & Global Query',
+      description: 'Search, filter duplicates, export CSVs, and launch Branch Analysis from filtered leads.',
+      route: '/leads',
+      actionLabel: 'Open Leads',
+      accentClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    },
+    {
+      title: 'Dynamic Pages',
+      description: 'Create, edit, clone, preview, and publish admission landing pages across campuses.',
+      route: '/dynamic-pages',
+      actionLabel: 'Manage Pages',
+      accentClass: 'bg-purple-50 text-purple-700 border-purple-200',
+    },
+    {
+      title: 'Documents',
+      description: 'Upload and organize admission brochures, fee structures, and downloadable assets.',
+      route: '/documents',
+      actionLabel: 'Open Documents',
+      accentClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    },
+    {
+      title: 'Download Rules',
+      description: 'Configure conditional brochure and document delivery rules for campaign landing pages.',
+      route: '/download-rules',
+      actionLabel: 'Manage Rules',
+      accentClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    },
+    {
+      title: 'Cities & Branches',
+      description: 'Maintain active school cities, campus branches, and location mappings.',
+      route: '/branches',
+      actionLabel: 'Manage Branches',
+      accentClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    },
+    {
+      title: 'Classes & Admission Options',
+      description: 'Configure classes, boards, categories, and admission configuration options.',
+      route: '/admission-configuration',
+      actionLabel: 'Configure Options',
+      accentClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    },
+  ];
 
-  ngOnDestroy(): void {
-    this.modulesSub?.unsubscribe();
-    this.fetchSub?.unsubscribe();
-  }
-
-  loadModules(): void {
-    this.modulesSub?.unsubscribe();
-    this.isLoadingModules = true;
-    this.loadError = '';
-    this.cdr.markForCheck();
-
-    this.modulesSub = this.leadService.getModules().subscribe({
-      next: (res) => {
-        this.isLoadingModules = false;
-        this.modules = res.success && Array.isArray(res.data) ? res.data : [];
-
-        const savedModuleKey = localStorage.getItem(this.MODULE_STORAGE_KEY);
-        if (
-          savedModuleKey &&
-          (savedModuleKey === ALL_MODULES_KEY ||
-            this.modules.some((m) => m.key === savedModuleKey))
-        ) {
-          this.filterState.selectedModuleKey = savedModuleKey;
-        } else {
-          this.filterState.selectedModuleKey = ALL_MODULES_KEY;
-        }
-
-        this.fetchLeadsForModule();
-      },
-      error: (err) => {
-        this.isLoadingModules = false;
-        this.loadError = 'Failed to load lead modules from server.';
-        console.error('Error loading lead modules:', err);
-        this.cdr.markForCheck();
-      },
-    });
-  }
-
-  onModuleChange(): void {
-    if (!this.filterState.selectedModuleKey) return;
-    localStorage.setItem(this.MODULE_STORAGE_KEY, this.filterState.selectedModuleKey);
-    this.fetchLeadsForModule();
-  }
-
-  fetchLeadsForModule(forceRefresh = false): void {
-    const selectedModule = this.filterState.selectedModuleKey;
-    if (!selectedModule) return;
-
-    const now = new Date();
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    const yesterdayStr = formatLocalDateToYMD(yesterday);
-    const todayStr = formatLocalDateToYMD(now);
-    const queryDateFrom =
-      this.filterState.dateFrom && this.filterState.dateFrom < yesterdayStr
-        ? this.filterState.dateFrom
-        : yesterdayStr;
-    const queryDateTo =
-      this.filterState.dateTo && this.filterState.dateTo > todayStr
-        ? this.filterState.dateTo
-        : todayStr;
-
-    const withinCachedWindow =
-      !forceRefresh &&
-      this.loadedModuleKey === selectedModule &&
-      Boolean(this.loadedDateFrom && this.loadedDateTo) &&
-      queryDateFrom >= this.loadedDateFrom &&
-      queryDateTo <= this.loadedDateTo;
-
-    if (withinCachedWindow) {
-      this.recalculate();
-      return;
-    }
-
-    this.isLoadingLeads = true;
-    this.loadError = '';
-    this.fetchSub?.unsubscribe();
-    this.cdr.markForCheck();
-
-    const isAllModules = selectedModule === ALL_MODULES_KEY;
-    const request$ = isAllModules
-      ? this.leadService.queryLeads({
-          date_from: queryDateFrom,
-          date_to: queryDateTo,
-          per_page: 100,
-          page: 1,
-        })
-      : this.leadService.getLeads({
-          module: selectedModule,
-          date_from: queryDateFrom,
-          date_to: queryDateTo,
-          per_page: 100,
-          page: 1,
-        });
-
-    this.fetchSub = request$.subscribe({
-      next: (res) => {
-        this.isLoadingLeads = false;
-        if (res.success && Array.isArray(res.data)) {
-          this.rawLeads = res.data;
-          this.loadedModuleKey = selectedModule;
-          this.loadedDateFrom = queryDateFrom;
-          this.loadedDateTo = queryDateTo;
-        } else {
-          this.rawLeads = [];
-        }
-        this.recalculate();
-      },
-      error: (err) => {
-        this.isLoadingLeads = false;
-        this.rawLeads = [];
-        this.loadedModuleKey = '';
-        this.loadError = 'Could not load live leads from API.';
-        console.error('Error fetching leads:', err);
-        this.recalculate();
-      },
-    });
-  }
-
-  setTimeframe(tf: AdsTimeframePreset): void {
-    this.filterState.timeframe = tf;
-    const now = new Date();
-    const todayStr = formatLocalDateToYMD(now);
-
-    switch (tf) {
-      case 'today':
-        this.filterState.dateFrom = todayStr;
-        this.filterState.dateTo = todayStr;
-        break;
-
-      case 'yesterday': {
-        const yest = new Date();
-        yest.setDate(now.getDate() - 1);
-        const yestStr = formatLocalDateToYMD(yest);
-        this.filterState.dateFrom = yestStr;
-        this.filterState.dateTo = yestStr;
-        break;
-      }
-
-      case '7d': {
-        const start7 = new Date();
-        start7.setDate(now.getDate() - 6);
-        this.filterState.dateFrom = formatLocalDateToYMD(start7);
-        this.filterState.dateTo = todayStr;
-        break;
-      }
-
-      case '30d': {
-        const start30 = new Date();
-        start30.setDate(now.getDate() - 29);
-        this.filterState.dateFrom = formatLocalDateToYMD(start30);
-        this.filterState.dateTo = todayStr;
-        break;
-      }
-
-      case 'this_month': {
-        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-        const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-        this.filterState.dateFrom = formatLocalDateToYMD(firstDay);
-        this.filterState.dateTo = formatLocalDateToYMD(lastDay);
-        break;
-      }
-
-      case 'custom':
-        // Custom dates are controlled via DateRangePickerComponent
-        break;
-    }
-
-    this.fetchLeadsForModule();
-  }
-
-  onCustomDateRangeChange(range: { startDate: string; endDate: string }): void {
-    if (!range.startDate || !range.endDate) return;
-    this.filterState.timeframe = 'custom';
-    this.filterState.dateFrom = range.startDate;
-    this.filterState.dateTo = range.endDate;
-    this.fetchLeadsForModule();
-  }
-
-  onCourseFilterChange(course: string): void {
-    this.filterState.selectedCourse = course;
-    this.recalculate();
-  }
-
-  toggleExcludeTest(): void {
-    this.filterState.excludeTest = !this.filterState.excludeTest;
-    this.recalculate();
-  }
-
-  setDuplicateMode(mode: AdsDuplicateFilterMode): void {
-    this.filterState.duplicateMode = mode;
-    this.recalculate();
-  }
-
-  setReportMode(mode: AdsReportingMode): void {
-    this.filterState.reportMode = mode;
-    this.cdr.markForCheck();
-  }
-
-  private recalculate(): void {
-    this.calculationResult = calculateAdsDashboard(this.rawLeads, this.filterState);
-    this.cdr.markForCheck();
-  }
-
-  get selectedModuleLabel(): string {
-    if (this.filterState.selectedModuleKey === ALL_MODULES_KEY) return 'All Modules';
-    const mod = this.modules.find((m) => m.key === this.filterState.selectedModuleKey);
-    return mod ? mod.label : 'Select Lead Module';
-  }
-
-  navigateToLeads(): void {
-    const queryParams =
-      this.filterState.selectedModuleKey && this.filterState.selectedModuleKey !== ALL_MODULES_KEY
-        ? { module: this.filterState.selectedModuleKey }
-        : undefined;
-    this.router.navigate(['/leads'], { queryParams });
-  }
-
-  navigateToAddPage(): void {
-    this.router.navigate(['/dynamic-pages/add']);
-  }
-
-  exportSummary(): void {
-    if (!this.calculationResult || this.calculationResult.filteredLeads.length === 0) {
-      this.toast.error('No lead records available to export for the current filters.');
-      return;
-    }
-
-    const leads = this.calculationResult.filteredLeads;
-    const filename = `ads_leads_${this.filterState.selectedModuleKey}_${this.filterState.dateFrom}_to_${this.filterState.dateTo}`;
-    exportLeadsToCsv(leads, filename);
-    this.toast.success(`Exported ${leads.length} leads successfully as CSV.`);
-  }
-
-  formatNumber(val: number): string {
-    if (val >= 1000) {
-      return (val / 1000).toFixed(1) + 'k';
-    }
-    return new Intl.NumberFormat('en-IN').format(val);
+  get userName(): string {
+    const user = this.authService.currentUser() ?? this.authService.getUser();
+    return user?.name || 'Admin';
   }
 }
