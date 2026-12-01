@@ -37,6 +37,7 @@ import {
   computeBranchStatsFromLeads,
   formatBreakdownLabel,
   hydrateBranchesWithAllLeads,
+  mapDimensionDisplayItems,
   parseAnalysisQueryParams,
 } from './utils/lead-analysis-data.util';
 import { exportLeadsToCsv } from './utils/lead-analysis-export.util';
@@ -64,6 +65,14 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   private routeSub?: Subscription;
   private analysisSub?: Subscription;
   private dimensionSub?: Subscription;
+  private hydrateSub?: Subscription;
+  private exportSub?: Subscription;
+  private readonly branchSubs = new Map<string, Subscription>();
+  private scrollTimer?: ReturnType<typeof setTimeout>;
+
+  private cachedFilterTerm = '';
+  private cachedBranchesRef: BranchLeadGroup[] | null = null;
+  private cachedFilteredBranches: BranchLeadGroup[] = [];
 
   hasDataFilters = false;
   activeQueryParams: GlobalLeadQueryParams = {};
@@ -90,6 +99,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   dimensionChart: DimensionChartState = {
     groupBy: 'branch',
     items: [],
+    displayItems: [],
     meta: null,
     isLoading: false,
     error: '',
@@ -103,7 +113,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       this.hasDataFilters = parsed.hasDataFilters;
 
       if (!this.hasDataFilters) {
-        this.analysisSub?.unsubscribe();
+        this.clearPendingOperations();
         this.analysisData = null;
         this.isLoading = false;
         this.loadError = '';
@@ -117,8 +127,17 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
+    this.clearPendingOperations();
+  }
+
+  private clearPendingOperations(): void {
     this.analysisSub?.unsubscribe();
     this.dimensionSub?.unsubscribe();
+    this.hydrateSub?.unsubscribe();
+    this.exportSub?.unsubscribe();
+    this.branchSubs.forEach((sub) => sub.unsubscribe());
+    this.branchSubs.clear();
+    if (this.scrollTimer) clearTimeout(this.scrollTimer);
   }
 
   get activeModuleLabel(): string {
@@ -126,8 +145,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   }
 
   runAnalysis(): void {
-    this.analysisSub?.unsubscribe();
-    this.dimensionSub?.unsubscribe();
+    this.clearPendingOperations();
     this.isLoading = true;
     this.loadError = '';
     this.cdr.markForCheck();
@@ -157,9 +175,10 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
           duplicatePhoneCount = dupRes.meta?.filtered ?? 0;
         }
 
+        const branchItems = branchRes.data || [];
         this.analysisData = buildSummaryFromBreakdowns({
           totalLeads,
-          branchItems: branchRes.data || [],
+          branchItems,
           totalBranches: branchRes.meta?.total_groups ?? 0,
           otpItems: otpRes.data || [],
           utmItems: utmRes.data || [],
@@ -168,7 +187,8 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
 
         this.dimensionChart = {
           groupBy: 'branch',
-          items: branchRes.data || [],
+          items: branchItems,
+          displayItems: mapDimensionDisplayItems(branchItems, totalLeads),
           meta: branchRes.meta || null,
           isLoading: false,
           error: '',
@@ -190,17 +210,19 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     if (!this.analysisData || totalLeads === 0) return;
 
     if (totalLeads <= 100) {
-      this.leadService.queryLeads({ ...this.activeQueryParams, page: 1, per_page: 100 }).subscribe({
-        next: (res) => {
-          if (res.success && this.analysisData) {
-            hydrateBranchesWithAllLeads(this.analysisData.branches, res.data || []);
-            this.cdr.markForCheck();
-          }
-        },
-        error: () => {
-          this.loadExpandedBranchesIndividually();
-        },
-      });
+      this.hydrateSub = this.leadService
+        .queryLeads({ ...this.activeQueryParams, page: 1, per_page: 100 })
+        .subscribe({
+          next: (res) => {
+            if (res.success && this.analysisData) {
+              hydrateBranchesWithAllLeads(this.analysisData.branches, res.data || []);
+              this.cdr.markForCheck();
+            }
+          },
+          error: () => {
+            this.loadExpandedBranchesIndividually();
+          },
+        });
     } else {
       this.loadExpandedBranchesIndividually();
     }
@@ -222,11 +244,12 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.branchSubs.get(group.branch_name)?.unsubscribe();
     group.isLoading = true;
     group.error = '';
     this.cdr.markForCheck();
 
-    this.leadService
+    const sub = this.leadService
       .queryLeads({ ...this.activeQueryParams, branch: group.raw_value, page, per_page: 50 })
       .subscribe({
         next: (res) => {
@@ -247,6 +270,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
           this.cdr.markForCheck();
         },
       });
+    this.branchSubs.set(group.branch_name, sub);
   }
 
   onDimensionChange(groupBy: LeadBreakdownGroup, page = 1): void {
@@ -255,12 +279,15 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
 
     this.dimensionSub = this.leadService
-      .getBreakdown({ ...this.activeQueryParams, group_by: groupBy, page, per_page: 25 })
+      .getBreakdown({ ...this.activeQueryParams, group_by: groupBy, page, per_page: 100 })
       .subscribe({
         next: (res) => {
+          const items = res.data || [];
+          const total = res.meta?.total_leads ?? this.analysisData?.summary.total_leads ?? 0;
           this.dimensionChart = {
             groupBy,
-            items: res.data || [],
+            items,
+            displayItems: mapDimensionDisplayItems(items, total),
             meta: res.meta || null,
             isLoading: false,
             error: '',
@@ -282,16 +309,19 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     return formatBreakdownLabel(val);
   }
 
-  getGroupSharePercent(count: number): number {
-    const total = this.dimensionChart.meta?.total_leads ?? this.analysisData?.summary.total_leads ?? 0;
-    return total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
-  }
-
   get displayedBranches(): BranchLeadGroup[] {
     if (!this.analysisData) return [];
-    if (!this.branchSearchTerm.trim()) return this.analysisData.branches;
+    const branches = this.analysisData.branches;
     const term = this.branchSearchTerm.toLowerCase().trim();
-    return this.analysisData.branches.filter((b) => b.branch_name.toLowerCase().includes(term));
+    if (this.cachedBranchesRef === branches && this.cachedFilterTerm === term) {
+      return this.cachedFilteredBranches;
+    }
+    this.cachedBranchesRef = branches;
+    this.cachedFilterTerm = term;
+    this.cachedFilteredBranches = term
+      ? branches.filter((b) => b.branch_name.toLowerCase().includes(term))
+      : branches;
+    return this.cachedFilteredBranches;
   }
 
   toggleBranch(group: BranchLeadGroup): void {
@@ -300,6 +330,26 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       this.loadBranchLeads(group, 1);
     }
     this.cdr.markForCheck();
+  }
+
+  onSummaryCardClick(groupValue: string | null): void {
+    if (this.dimensionChart.groupBy !== 'branch' || !this.analysisData) return;
+    const label = formatBreakdownLabel(groupValue);
+    this.branchSearchTerm = '';
+    const idx = this.analysisData.branches.findIndex((b) => b.branch_name === label);
+    if (idx === -1) return;
+
+    const target = this.analysisData.branches[idx];
+    target.isExpanded = true;
+    if (!target.isLoaded && !target.isLoading) {
+      this.loadBranchLeads(target, 1);
+    }
+    this.cdr.markForCheck();
+
+    if (this.scrollTimer) clearTimeout(this.scrollTimer);
+    this.scrollTimer = setTimeout(() => {
+      document.getElementById(`branch-group-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   }
 
   toggleAllBranches(expand: boolean): void {
@@ -315,6 +365,17 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
 
   exportAllFiltered(): void {
     if (!this.analysisData || this.analysisData.summary.total_leads === 0 || this.isExportingAll) return;
+
+    if (this.analysisData.summary.total_leads <= 100 && this.analysisData.branches.every((b) => b.isLoaded)) {
+      const loadedLeads = this.analysisData.branches.flatMap((b) => b.leads);
+      if (loadedLeads.length > 0) {
+        exportLeadsToCsv(loadedLeads, `lead-analysis-all-branches-${this.todayIso()}`);
+        this.toastService.success(`Exported ${loadedLeads.length} leads across all branches.`);
+        return;
+      }
+    }
+
+    this.exportSub?.unsubscribe();
     this.isExportingAll = true;
     this.cdr.markForCheck();
 
@@ -322,7 +383,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       const exportParams = { ...this.activeQueryParams };
       delete exportParams.page;
       delete exportParams.per_page;
-      this.leadService.exportLeads(exportParams as LeadQueryParams).subscribe({
+      this.exportSub = this.leadService.exportLeads(exportParams as LeadQueryParams).subscribe({
         next: (blob) => {
           this.isExportingAll = false;
           downloadBlobAsFile(blob, `lead-analysis-${this.activeQueryParams.module}-${this.todayIso()}.csv`);
@@ -338,7 +399,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       return;
     }
 
-    fetchAllQueryLeads(this.leadService, this.activeQueryParams).subscribe({
+    this.exportSub = fetchAllQueryLeads(this.leadService, this.activeQueryParams).subscribe({
       next: (leads) => {
         this.isExportingAll = false;
         if (leads.length === 0) {
@@ -371,9 +432,10 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.exportSub?.unsubscribe();
     this.exportingBranchName = branch.branch_name;
     this.cdr.markForCheck();
-    fetchAllQueryLeads(this.leadService, { ...this.activeQueryParams, branch: branch.raw_value }).subscribe({
+    this.exportSub = fetchAllQueryLeads(this.leadService, { ...this.activeQueryParams, branch: branch.raw_value }).subscribe({
       next: (leads) => {
         this.exportingBranchName = null;
         exportLeadsToCsv(leads, `leads-analysis-${safeBranch}-${this.todayIso()}`);

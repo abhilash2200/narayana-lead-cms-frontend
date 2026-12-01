@@ -38,6 +38,10 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   readonly columnManager = new LeadColumnManager();
   private routeSub?: Subscription;
+  private modulesSub?: Subscription;
+  private filterOptionsSub?: Subscription;
+  private detailSub?: Subscription;
+  private exportSub?: Subscription;
 
   readonly skeletonRows = Array(10).fill(0);
 
@@ -167,6 +171,10 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
+    this.modulesSub?.unsubscribe();
+    this.filterOptionsSub?.unsubscribe();
+    this.detailSub?.unsubscribe();
+    this.exportSub?.unsubscribe();
     this.coordinator.destroy();
   }
 
@@ -194,10 +202,11 @@ export class LeadsComponent implements OnInit, OnDestroy {
   resetColWidths(): void { this.columnManager.resetColWidths(); this.cdr.markForCheck(); }
 
   loadModules(): void {
+    this.modulesSub?.unsubscribe();
     this.isLoadingModules = true;
     this.cdr.markForCheck();
 
-    this.leadService.getModules().subscribe({
+    this.modulesSub = this.leadService.getModules().subscribe({
       next: (response) => {
         this.isLoadingModules = false;
         if (response.success && Array.isArray(response.data)) {
@@ -260,10 +269,11 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   loadFilterOptions(): void {
     if (!this.selectedModuleKey || this.selectedModuleKey === ALL_MODULES_KEY) return;
+    this.filterOptionsSub?.unsubscribe();
     this.isLoadingFilterOptions = true;
     this.cdr.markForCheck();
 
-    this.leadService.getFilterOptions(this.selectedModuleKey).subscribe({
+    this.filterOptionsSub = this.leadService.getFilterOptions(this.selectedModuleKey).subscribe({
       next: (response) => {
         this.isLoadingFilterOptions = false;
         if (response.success && response.data) {
@@ -392,21 +402,26 @@ export class LeadsComponent implements OnInit, OnDestroy {
   get duplicateLeadsCount(): number { return computeDuplicatePhoneLeadsCount(this.leads); }
   get duplicateNamesCount(): number { return computeDuplicateNameLeadsCount(this.leads); }
 
-  onPhoneModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
-    if (mode) this.phoneMode = mode;
-    if (this.phoneMode !== 'all' && this.nameMode !== 'all' && this.phoneMode !== this.nameMode) {
+  private resolveModeConflict(changed: 'phone' | 'name'): void {
+    if (this.phoneMode === 'all' || this.nameMode === 'all' || this.phoneMode === this.nameMode) return;
+    if (changed === 'phone') {
       this.nameMode = 'all';
       this.toastService.info('Reset Name mode to All (cannot combine Unique and Duplicates Only).');
+    } else {
+      this.phoneMode = 'all';
+      this.toastService.info('Reset Phone mode to All (cannot combine Unique and Duplicates Only).');
     }
+  }
+
+  onPhoneModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
+    if (mode) this.phoneMode = mode;
+    this.resolveModeConflict('phone');
     this.onFilterTrigger();
   }
 
   onNameModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
     if (mode) this.nameMode = mode;
-    if (this.nameMode !== 'all' && this.phoneMode !== 'all' && this.nameMode !== this.phoneMode) {
-      this.phoneMode = 'all';
-      this.toastService.info('Reset Phone mode to All (cannot combine Unique and Duplicates Only).');
-    }
+    this.resolveModeConflict('name');
     this.onFilterTrigger();
   }
 
@@ -509,9 +524,10 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   openLeadDetail(lead: LeadItem): void {
     this.selectedLeadForDetail = lead;
+    this.detailSub?.unsubscribe();
     if (lead.id && this.selectedModuleKey && this.selectedModuleKey !== ALL_MODULES_KEY) {
       this.isLoadingLeadDetail = true;
-      this.leadService.getLeadById(lead.id, this.selectedModuleKey).subscribe({
+      this.detailSub = this.leadService.getLeadById(lead.id, this.selectedModuleKey).subscribe({
         next: (res) => {
           this.isLoadingLeadDetail = false;
           if (res.success && res.data) this.selectedLeadForDetail = res.data;
@@ -548,7 +564,8 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.isExporting = true;
     this.cdr.markForCheck();
 
-    executeLeadExport(
+    this.exportSub?.unsubscribe();
+    this.exportSub = executeLeadExport(
       this.leadService,
       this.buildParams(),
       this.selectedModuleKey,

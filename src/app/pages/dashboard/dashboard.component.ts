@@ -25,10 +25,10 @@ import {
 } from './models/ads-dashboard.model';
 import {
   calculateAdsDashboard,
-  extractLeadCourse,
   formatLocalDateToYMD,
 } from './utils/ads-dashboard-calculator.util';
 import { ALL_MODULES_KEY } from '../leads/utils/lead-query.builder';
+import { exportLeadsToCsv } from '../lead-analysis/utils/lead-analysis-export.util';
 import { DashboardPulseQualityComponent } from './components/dashboard-pulse-quality/dashboard-pulse-quality.component';
 import { DashboardPacingBreakdownsComponent } from './components/dashboard-pacing-breakdowns/dashboard-pacing-breakdowns.component';
 import { DashboardAttributionSidebarComponent } from './components/dashboard-attribution-sidebar/dashboard-attribution-sidebar.component';
@@ -56,7 +56,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   protected readonly cdr = inject(ChangeDetectorRef);
 
   private readonly MODULE_STORAGE_KEY = 'ads_dashboard_selected_module';
+  private modulesSub?: Subscription;
   private fetchSub?: Subscription;
+  private loadedModuleKey = '';
+  private loadedDateFrom = '';
+  private loadedDateTo = '';
   readonly allModulesKey = ALL_MODULES_KEY;
 
   // Modules & Data State
@@ -99,15 +103,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.modulesSub?.unsubscribe();
     this.fetchSub?.unsubscribe();
   }
 
   loadModules(): void {
+    this.modulesSub?.unsubscribe();
     this.isLoadingModules = true;
     this.loadError = '';
     this.cdr.markForCheck();
 
-    this.leadService.getModules().subscribe({
+    this.modulesSub = this.leadService.getModules().subscribe({
       next: (res) => {
         this.isLoadingModules = false;
         this.modules = res.success && Array.isArray(res.data) ? res.data : [];
@@ -140,13 +146,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.fetchLeadsForModule();
   }
 
-  fetchLeadsForModule(): void {
-    if (!this.filterState.selectedModuleKey) return;
-
-    this.isLoadingLeads = true;
-    this.loadError = '';
-    this.fetchSub?.unsubscribe();
-    this.cdr.markForCheck();
+  fetchLeadsForModule(forceRefresh = false): void {
+    const selectedModule = this.filterState.selectedModuleKey;
+    if (!selectedModule) return;
 
     const now = new Date();
     const yesterday = new Date(now);
@@ -162,7 +164,24 @@ export class DashboardComponent implements OnInit, OnDestroy {
         ? this.filterState.dateTo
         : todayStr;
 
-    const isAllModules = this.filterState.selectedModuleKey === ALL_MODULES_KEY;
+    const withinCachedWindow =
+      !forceRefresh &&
+      this.loadedModuleKey === selectedModule &&
+      Boolean(this.loadedDateFrom && this.loadedDateTo) &&
+      queryDateFrom >= this.loadedDateFrom &&
+      queryDateTo <= this.loadedDateTo;
+
+    if (withinCachedWindow) {
+      this.recalculate();
+      return;
+    }
+
+    this.isLoadingLeads = true;
+    this.loadError = '';
+    this.fetchSub?.unsubscribe();
+    this.cdr.markForCheck();
+
+    const isAllModules = selectedModule === ALL_MODULES_KEY;
     const request$ = isAllModules
       ? this.leadService.queryLeads({
           date_from: queryDateFrom,
@@ -171,7 +190,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
           page: 1,
         })
       : this.leadService.getLeads({
-          module: this.filterState.selectedModuleKey,
+          module: selectedModule,
           date_from: queryDateFrom,
           date_to: queryDateTo,
           per_page: 100,
@@ -181,12 +200,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.fetchSub = request$.subscribe({
       next: (res) => {
         this.isLoadingLeads = false;
-        this.rawLeads = res.success && Array.isArray(res.data) ? res.data : [];
+        if (res.success && Array.isArray(res.data)) {
+          this.rawLeads = res.data;
+          this.loadedModuleKey = selectedModule;
+          this.loadedDateFrom = queryDateFrom;
+          this.loadedDateTo = queryDateTo;
+        } else {
+          this.rawLeads = [];
+        }
         this.recalculate();
       },
       error: (err) => {
         this.isLoadingLeads = false;
         this.rawLeads = [];
+        this.loadedModuleKey = '';
         this.loadError = 'Could not load live leads from API.';
         console.error('Error fetching leads:', err);
         this.recalculate();
@@ -304,49 +331,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     const leads = this.calculationResult.filteredLeads;
-    const headers = [
-      'ID',
-      'Entry Date',
-      'Student Name',
-      'Phone',
-      'Parent Email',
-      'Course/Class',
-      'City',
-      'Branch',
-      'OTP Validation',
-      'UTM Source',
-      'UTM Medium',
-      'UTM Campaign',
-    ];
-
-    const rows = leads.map((l) => [
-      `"${l.id ?? ''}"`,
-      `"${l.entrydate ?? ''}"`,
-      `"${(l.name ?? '').replace(/"/g, '""')}"`,
-      `"${l.phone ?? ''}"`,
-      `"${l.parent_email ?? ''}"`,
-      `"${extractLeadCourse(l).replace(/"/g, '""')}"`,
-      `"${(l.city ?? '').replace(/"/g, '""')}"`,
-      `"${(l.branch ?? '').replace(/"/g, '""')}"`,
-      `"${l.otp_validation ?? ''}"`,
-      `"${(l.utm_source ?? '').replace(/"/g, '""')}"`,
-      `"${(l.utm_medium ?? '').replace(/"/g, '""')}"`,
-      `"${(l.utm_campaign ?? '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    const filename = `ads_leads_${this.filterState.selectedModuleKey}_${this.filterState.dateFrom}_to_${this.filterState.dateTo}.csv`;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
+    const filename = `ads_leads_${this.filterState.selectedModuleKey}_${this.filterState.dateFrom}_to_${this.filterState.dateTo}`;
+    exportLeadsToCsv(leads, filename);
     this.toast.success(`Exported ${leads.length} leads successfully as CSV.`);
   }
 

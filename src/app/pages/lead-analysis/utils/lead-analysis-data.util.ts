@@ -3,9 +3,11 @@ import {
   LeadBreakdownItem,
   LeadItem,
 } from '../../../services/lead.service';
+import { isOtpVerified } from '../../leads/utils/lead-filters.util';
 import {
   ActiveFilterChip,
   BranchLeadGroup,
+  DimensionDisplayItem,
   LeadAnalysisData,
   LeadAnalysisSummary,
 } from '../models/lead-analysis.model';
@@ -186,6 +188,22 @@ export function hydrateBranchesWithAllLeads(
 }
 
 /**
+ * Maps breakdown items once into display-ready objects with precomputed percentages.
+ */
+export function mapDimensionDisplayItems(
+  items: LeadBreakdownItem[],
+  totalLeads: number
+): DimensionDisplayItem[] {
+  return items.map((item) => ({
+    rawValue: item.value,
+    label: formatBreakdownLabel(item.value),
+    leadCount: item.lead_count,
+    sharePercent:
+      totalLeads > 0 ? Number(((item.lead_count / totalLeads) * 100).toFixed(1)) : 0,
+  }));
+}
+
+/**
  * Attaches fetched leads for a single branch and updates local quality counters.
  */
 export function computeBranchStatsFromLeads(
@@ -198,8 +216,7 @@ export function computeBranchStatsFromLeads(
   let invalid = 0;
   let dups = 0;
   for (const l of group.leads) {
-    const otp = (l.otp_validation || '').toUpperCase();
-    if (otp === 'VALID' || otp === '1') valid++;
+    if (isOtpVerified(l)) valid++;
     else invalid++;
     if ((l.phone_duplicate_count && l.phone_duplicate_count > 1) || l.is_phone_duplicate) {
       dups++;

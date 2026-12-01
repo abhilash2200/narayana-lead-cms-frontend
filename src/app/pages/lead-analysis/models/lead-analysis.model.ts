@@ -52,9 +52,17 @@ export interface ActiveFilterChip {
   value: string;
 }
 
+export interface DimensionDisplayItem {
+  rawValue: string | null;
+  label: string;
+  leadCount: number;
+  sharePercent: number;
+}
+
 export interface DimensionChartState {
   groupBy: LeadBreakdownGroup;
   items: LeadBreakdownItem[];
+  displayItems: DimensionDisplayItem[];
   meta: LeadBreakdownMeta | null;
   isLoading: boolean;
   error: string;
