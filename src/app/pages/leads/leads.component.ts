@@ -13,7 +13,7 @@ import { computeBranchCounts, computeClassCounts, computeDuplicateNameLeadsCount
 import { BACKEND_SORTABLE_COLUMNS, ColumnConfig, DEFAULT_COL_WIDTHS, DEFAULT_LEAD_COLUMNS, FILTER_KEY_TO_PARAM_MAP } from './models/lead-columns.config';
 import { LeadColumnManager } from './utils/lead-column-manager';
 import { BackendLeadFilters, DynamicFilterOptionGroup } from './models/lead-filter.types';
-import { buildAdvancedFilterGroups, computeActiveAdvancedFilterCount, computeActiveBackendFilterCount, computeHasActiveFilters, constructLeadQueryParams, cycleSortOrder, formatFilterLabel } from './utils/lead-query.builder';
+import { ALL_MODULES_KEY, buildAdvancedFilterGroups, buildAnalysisRouteQueryParams, computeActiveAdvancedFilterCount, computeActiveBackendFilterCount, computeHasActiveFilters, constructLeadQueryParams, cycleSortOrder, formatFilterLabel, hasDataFilterCriteria } from './utils/lead-query.builder';
 import { computeDisplayedPages, computeSerialNumber, executeLeadExport, extractCellValue } from './utils/lead-table.util';
 import { LeadDetailDrawerComponent } from './components/lead-detail-drawer/lead-detail-drawer.component';
 import { LeadColumnsDropdownComponent } from './components/lead-columns-dropdown/lead-columns-dropdown.component';
@@ -42,6 +42,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   readonly skeletonRows = Array(10).fill(0);
 
   // Module state
+  readonly allModulesKey = ALL_MODULES_KEY;
   modules: LeadModule[] = [];
   selectedModuleKey = '';
   isLoadingModules = false;
@@ -211,11 +212,11 @@ export class LeadsComponent implements OnInit, OnDestroy {
               this.loadFilterOptions();
               this.fetchLeads();
             } else {
-              this.selectedModuleKey = '';
-              this.activeModuleLabel = '';
-              this.leads = [];
-              this.meta = { page: 1, per_page: this.perPage, total: 0, filtered: 0, total_pages: 1 };
+              this.selectedModuleKey = ALL_MODULES_KEY;
+              this.activeModuleLabel = 'All Modules';
               this.filterOptions = null;
+              this.currentPage = 1;
+              this.fetchLeads();
             }
           });
         }
@@ -231,13 +232,11 @@ export class LeadsComponent implements OnInit, OnDestroy {
   }
 
   onModuleChange(): void {
-    if (!this.selectedModuleKey) {
-      this.activeModuleLabel = '';
-      this.leads = [];
-      this.meta = { page: 1, per_page: this.perPage, total: 0, filtered: 0, total_pages: 1 };
-      this.cachedDisplayedPages = [];
+    if (!this.selectedModuleKey || this.selectedModuleKey === ALL_MODULES_KEY) {
+      this.selectedModuleKey = this.selectedModuleKey || ALL_MODULES_KEY;
+      this.activeModuleLabel = 'All Modules';
       this.filterOptions = null;
-      this.clearPageCache();
+      this.resetFilters();
       this.router.navigate([], {
         relativeTo: this.route,
         queryParams: { module: null },
@@ -260,7 +259,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   }
 
   loadFilterOptions(): void {
-    if (!this.selectedModuleKey) return;
+    if (!this.selectedModuleKey || this.selectedModuleKey === ALL_MODULES_KEY) return;
     this.isLoadingFilterOptions = true;
     this.cdr.markForCheck();
 
@@ -369,22 +368,18 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.onFilterTrigger();
   }
 
-  get hasActiveFilters(): boolean {
-    return computeHasActiveFilters({
-      searchTerm: this.searchTerm,
-      excludeSearchTerm: this.excludeSearchTerm,
-      excludeTest: this.excludeTest,
-      exactName: this.exactName,
-      exactPhone: this.exactPhone,
-      phoneMode: this.phoneMode,
-      nameMode: this.nameMode,
-      dateFrom: this.dateFrom,
-      dateTo: this.dateTo,
-      activeBackendFilterCount: this.activeBackendFilterCount,
-      sortKey: this.sortKey,
-      sortOrder: this.sortOrder,
-    });
+  private get filterSnapshot() {
+    return {
+      searchTerm: this.searchTerm, excludeSearchTerm: this.excludeSearchTerm,
+      excludeTest: this.excludeTest, exactName: this.exactName, exactPhone: this.exactPhone,
+      phoneMode: this.phoneMode, nameMode: this.nameMode, dateFrom: this.dateFrom,
+      dateTo: this.dateTo, activeBackendFilterCount: this.activeBackendFilterCount,
+      sortKey: this.sortKey, sortOrder: this.sortOrder,
+    };
   }
+
+  get hasActiveFilters(): boolean { return computeHasActiveFilters(this.filterSnapshot); }
+  get hasDataFilters(): boolean { return hasDataFilterCriteria(this.filterSnapshot); }
 
   toggleExcludeTest(): void {
     this.excludeTest = !this.excludeTest;
@@ -393,26 +388,25 @@ export class LeadsComponent implements OnInit, OnDestroy {
   }
 
   isLeadTest(lead: LeadItem): boolean { return isTestLead(lead); }
-
-  get testLeadsCount(): number {
-    return this.leads.filter((l) => isTestLead(l)).length;
-  }
-
-  get duplicateLeadsCount(): number {
-    return computeDuplicatePhoneLeadsCount(this.leads);
-  }
-
-  get duplicateNamesCount(): number {
-    return computeDuplicateNameLeadsCount(this.leads);
-  }
+  get testLeadsCount(): number { return this.leads.filter((l) => isTestLead(l)).length; }
+  get duplicateLeadsCount(): number { return computeDuplicatePhoneLeadsCount(this.leads); }
+  get duplicateNamesCount(): number { return computeDuplicateNameLeadsCount(this.leads); }
 
   onPhoneModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
     if (mode) this.phoneMode = mode;
+    if (this.phoneMode !== 'all' && this.nameMode !== 'all' && this.phoneMode !== this.nameMode) {
+      this.nameMode = 'all';
+      this.toastService.info('Reset Name mode to All (cannot combine Unique and Duplicates Only).');
+    }
     this.onFilterTrigger();
   }
 
   onNameModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
     if (mode) this.nameMode = mode;
+    if (this.nameMode !== 'all' && this.phoneMode !== 'all' && this.nameMode !== this.phoneMode) {
+      this.phoneMode = 'all';
+      this.toastService.info('Reset Phone mode to All (cannot combine Unique and Duplicates Only).');
+    }
     this.onFilterTrigger();
   }
 
@@ -515,7 +509,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   openLeadDetail(lead: LeadItem): void {
     this.selectedLeadForDetail = lead;
-    if (lead.id && this.selectedModuleKey) {
+    if (lead.id && this.selectedModuleKey && this.selectedModuleKey !== ALL_MODULES_KEY) {
       this.isLoadingLeadDetail = true;
       this.leadService.getLeadById(lead.id, this.selectedModuleKey).subscribe({
         next: (res) => {
@@ -537,6 +531,16 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.selectedLeadForDetail = null;
     this.isLoadingLeadDetail = false;
     this.cdr.markForCheck();
+  }
+
+  navigateToBranchAnalysis(): void {
+    if (!this.hasDataFilters) {
+      this.toastService.info('Apply at least one filter (date range, search, branch, OTP, etc.) first to open Branch Analysis.');
+      return;
+    }
+    this.router.navigate(['/leads/analysis'], {
+      queryParams: buildAnalysisRouteQueryParams(this.buildParams()),
+    });
   }
 
   exportCsv(): void {

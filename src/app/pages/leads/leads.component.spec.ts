@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { LeadsComponent } from './leads.component';
 import { LeadItem, LeadService } from '../../services/lead.service';
@@ -176,20 +176,8 @@ describe('LeadsComponent', () => {
 
   describe('Backend Sorting & Safety', () => {
     it('should recognize backend-supported sortable columns', () => {
-      expect(component.isSortable('id')).toBe(true);
-      expect(component.isSortable('entrydate')).toBe(true);
-      expect(component.isSortable('name')).toBe(true);
-      expect(component.isSortable('phone')).toBe(true);
-      expect(component.isSortable('city')).toBe(true);
-      expect(component.isSortable('branch')).toBe(true);
-      expect(component.isSortable('class')).toBe(true);
-      expect(component.isSortable('otp_validation')).toBe(true);
-      expect(component.isSortable('utm_source')).toBe(true);
-
-      // Non-supported columns
-      expect(component.isSortable('parent_email')).toBe(false);
-      expect(component.isSortable('utm_content')).toBe(false);
-      expect(component.isSortable('page_section')).toBe(false);
+      ['id', 'entrydate', 'name', 'phone', 'city', 'branch', 'class', 'otp_validation', 'utm_source'].forEach((k) => expect(component.isSortable(k)).toBe(true));
+      ['parent_email', 'utm_content', 'page_section'].forEach((k) => expect(component.isSortable(k)).toBe(false));
     });
 
     it('should cycle sort order on supported column and ignore non-supported column', () => {
@@ -580,6 +568,25 @@ describe('LeadsComponent', () => {
       expect(component.backendFilters.class).toBe('Class X');
       expect(component.currentPage).toBe(1);
       expect(fetchSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe('Global Query & Branch Analysis Routing', () => {
+    it('should omit module in All Modules, block conflicting modes, and forward filters', () => {
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate');
+      component.selectedModuleKey = component.allModulesKey;
+      component.searchTerm = 'Rahul';
+      expect(component.buildParams().module).toBeUndefined();
+      component.phoneMode = 'unique';
+      component.onNameModeChange('duplicates_only');
+      expect(component.phoneMode).toBe('all');
+      component.resetFilters();
+      component.navigateToBranchAnalysis();
+      expect(navSpy).not.toHaveBeenCalled();
+      component.dateFrom = '2026-12-01';
+      component.navigateToBranchAnalysis();
+      expect(navSpy).toHaveBeenCalledWith(['/leads/analysis'], { queryParams: { date_from: '2026-12-01' } });
     });
   });
 });

@@ -1,0 +1,489 @@
+<div class="flex h-screen bg-slate-50 overflow-hidden font-sans antialiased text-slate-800">
+  <app-sidebar></app-sidebar>
+
+  <div class="flex flex-1 flex-col overflow-hidden lg:pl-[230px]">
+    <app-topbar></app-topbar>
+
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+
+      <!-- PAGE HEADER -->
+      <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Lead Branch Analysis</h1>
+            <span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+              {{ activeModuleLabel }}
+            </span>
+          </div>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Live branch breakdown, verification metrics, and branch-wise CSV exports for your filtered leads.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" (click)="navigateToLeadList()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer">
+            ← Back to Lead List
+          </button>
+
+          @if (analysisData && analysisData.summary.total_leads > 0) {
+            <button type="button" (click)="exportAllFiltered()" [disabled]="isExportingAll"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 transition cursor-pointer">
+              @if (isExportingAll) {
+                <svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <span>Exporting...</span>
+              } @else {
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Export All Filtered ({{ analysisData.summary.total_leads }})</span>
+              }
+            </button>
+          }
+        </div>
+      </header>
+
+      <!-- NO ACTIVE FILTERS STATE -->
+      @if (!hasDataFilters) {
+        <section class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-2xs max-w-2xl mx-auto mt-8">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 mb-3">
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Filter Required for Branch Analysis</h2>
+          <p class="mt-1.5 text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+            Branch Analysis operates on a filtered subset of leads (date range, branch, campaign, search, or OTP status) from the Lead List page rather than loading the entire database.
+          </p>
+          <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" (click)="navigateToLeadList()"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition cursor-pointer">
+              Go to Lead List & Apply Filters
+            </button>
+            <button type="button" (click)="analyzeTodayLeads()"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer">
+              Analyze Today's Leads
+            </button>
+          </div>
+        </section>
+      } @else {
+
+        <!-- ACTIVE FILTER CONTEXT STRIP -->
+        <section class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-2.5 shadow-2xs">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="inline-flex items-center gap-1 font-bold text-indigo-900">
+              <svg class="h-3.5 w-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+              </svg>
+              Active Filters:
+            </span>
+            <span class="rounded bg-white/90 border border-indigo-200 px-2 py-0.5 font-semibold text-indigo-800">
+              Scope: {{ activeModuleLabel }}
+            </span>
+            @for (chip of activeFilterChips; track chip.key) {
+              @if (chip.key !== 'module') {
+                <span class="rounded bg-white/90 border border-indigo-200 px-2 py-0.5 font-semibold text-indigo-800">
+                  {{ chip.label }}: {{ chip.value }}
+                </span>
+              }
+            }
+            @if (analysisData) {
+              <span class="rounded bg-emerald-100 border border-emerald-300 px-2 py-0.5 font-bold text-emerald-800">
+                Matched: {{ analysisData.summary.total_leads }} Leads in {{ analysisData.summary.total_branches }} Branches
+              </span>
+            }
+          </div>
+
+          <button type="button" (click)="navigateToLeadList()"
+            class="text-xs font-semibold text-indigo-700 hover:text-indigo-900 underline underline-offset-2 transition cursor-pointer">
+            Change filters on Lead List
+          </button>
+        </section>
+
+        <!-- ERROR BANNER -->
+        @if (loadError) {
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+            <span>{{ loadError }}</span>
+            <button type="button" (click)="runAnalysis()"
+              class="rounded-md bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700 cursor-pointer">
+              Retry
+            </button>
+          </div>
+        }
+
+        <!-- LOADING SKELETON -->
+        @if (isLoading) {
+          <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 animate-pulse">
+            @for (item of [1, 2, 3, 4, 5]; track item) {
+              <div class="h-24 rounded-xl border border-slate-200 bg-white p-4">
+                <div class="h-3 w-24 rounded bg-slate-200 mb-3"></div>
+                <div class="h-7 w-16 rounded bg-slate-200"></div>
+              </div>
+            }
+          </section>
+        } @else if (analysisData && analysisData.summary.total_leads === 0) {
+          <section class="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-2xs">
+            <h3 class="text-sm font-bold text-slate-900">No Matching Leads Found</h3>
+            <p class="mt-1 text-xs text-slate-500">Try broadening your date range or filters on the Lead List page.</p>
+            <button type="button" (click)="navigateToLeadList()"
+              class="mt-4 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer">
+              Adjust Filters on Lead List
+            </button>
+          </section>
+        } @else if (analysisData) {
+
+          <!-- 1. KPI SUMMARY CARDS -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Filtered Leads</p>
+                <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded">Total</span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-slate-900">{{ analysisData.summary.total_leads }}</span>
+                <span class="text-[11px] font-semibold text-emerald-600">↑ Filtered set</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Branches</p>
+                <span class="text-[10px] font-bold text-cyan-700 bg-cyan-50 px-1.5 py-0.2 rounded">Hubs</span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-slate-900">{{ analysisData.summary.total_branches }}</span>
+                <span class="text-[11px] font-medium text-slate-500">locations</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">OTP Verified</p>
+                <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
+                  {{ analysisData.summary.valid_otp_count }}/{{ analysisData.summary.total_leads }} Valid
+                </span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-emerald-700">{{ analysisData.summary.otp_validation_rate }}%</span>
+                <span class="text-[11px] font-semibold text-emerald-600">Rate</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Duplicate Phones</p>
+                <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded">Unique Numbers</span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-amber-700">{{ analysisData.summary.duplicate_phone_count }}</span>
+                <span class="text-[11px] font-medium text-slate-500">repeated</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs col-span-1 sm:col-span-2 lg:col-span-1">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Channel</p>
+                <span class="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.2 rounded">
+                  {{ analysisData.summary.top_utm_source_count }} leads
+                </span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-slate-900 uppercase truncate">{{ analysisData.summary.top_utm_source }}</span>
+                <span class="text-[11px] font-bold text-purple-700">Top</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. VISUAL KPI CHARTS + DIMENSION SWITCHER -->
+          <section class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+            <div class="lg:col-span-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 mb-3">
+                <div>
+                  <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Breakdown Distribution</h3>
+                  <p class="text-[11px] text-slate-400">
+                    {{ dimensionChart.meta?.total_groups || analysisData.branches.length }} groups across {{ analysisData.summary.total_leads }} leads
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1">
+                  @for (opt of dimensionOptions; track opt.key) {
+                    <button type="button" (click)="onDimensionChange(opt.key)"
+                      [class.bg-indigo-600]="dimensionChart.groupBy === opt.key"
+                      [class.text-white]="dimensionChart.groupBy === opt.key"
+                      [class.bg-slate-100]="dimensionChart.groupBy !== opt.key"
+                      [class.text-slate-600]="dimensionChart.groupBy !== opt.key"
+                      class="rounded-md px-2 py-1 text-[11px] font-bold transition hover:opacity-90 cursor-pointer">
+                      {{ opt.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              @if (dimensionChart.isLoading) {
+                <div class="space-y-3 py-2 animate-pulse">
+                  @for (s of [1, 2, 3, 4]; track s) {
+                    <div class="h-6 rounded bg-slate-100"></div>
+                  }
+                </div>
+              } @else if (dimensionChart.error) {
+                <p class="text-xs text-rose-600 py-4">{{ dimensionChart.error }}</p>
+              } @else {
+                <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                  @for (item of dimensionChart.items; track $index) {
+                    <div>
+                      <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="font-semibold text-slate-700">{{ formatGroupValue(item.value) }}</span>
+                        <div class="flex items-center gap-2">
+                          <span class="font-bold text-slate-900">{{ item.lead_count }} leads</span>
+                          <span class="rounded bg-indigo-50 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700">
+                            {{ getGroupSharePercent(item.lead_count) }}%
+                          </span>
+                        </div>
+                      </div>
+                      <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full rounded-full bg-indigo-600 transition-all duration-300"
+                          [style.width.%]="getGroupSharePercent(item.lead_count)">
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                @if (dimensionChart.meta && dimensionChart.meta.total_pages > 1) {
+                  <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Page {{ dimensionChart.meta.page }} of {{ dimensionChart.meta.total_pages }} ({{ dimensionChart.meta.total_groups }} groups)</span>
+                    <div class="flex gap-1.5">
+                      <button type="button" [disabled]="dimensionChart.meta.page <= 1"
+                        (click)="onDimensionChange(dimensionChart.groupBy, dimensionChart.meta.page - 1)"
+                        class="rounded border border-slate-200 px-2 py-0.5 font-semibold disabled:opacity-40 cursor-pointer">
+                        Prev
+                      </button>
+                      <button type="button" [disabled]="dimensionChart.meta.page >= dimensionChart.meta.total_pages"
+                        (click)="onDimensionChange(dimensionChart.groupBy, dimensionChart.meta.page + 1)"
+                        class="rounded border border-slate-200 px-2 py-0.5 font-semibold disabled:opacity-40 cursor-pointer">
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+
+            <!-- VERIFICATION QUALITY & EXPORT CARD -->
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div class="border-b border-slate-100 pb-2.5 mb-3">
+                  <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Verification Quality</h3>
+                  <p class="text-[11px] text-slate-400">OTP validation ratio across dataset</p>
+                </div>
+
+                <div class="rounded-lg bg-slate-50 p-3 border border-slate-100 space-y-2">
+                  <div class="flex items-center justify-between text-xs font-semibold">
+                    <span class="text-emerald-700 flex items-center gap-1.5">
+                      <span class="h-2 w-2 rounded-full bg-emerald-500"></span> VALID ({{ analysisData.summary.valid_otp_count }})
+                    </span>
+                    <span class="text-orange-600 flex items-center gap-1.5">
+                      <span class="h-2 w-2 rounded-full bg-orange-500"></span> INVALID ({{ analysisData.summary.invalid_otp_count }})
+                    </span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full bg-orange-200 overflow-hidden flex">
+                    <div class="h-full bg-emerald-500 transition-all"
+                      [style.width.%]="analysisData.summary.otp_validation_rate">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100">
+                <p class="text-[11px] font-medium text-slate-500 mb-2">Download all filtered branch records:</p>
+                <button type="button" (click)="exportAllFiltered()" [disabled]="isExportingAll"
+                  class="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 py-2 text-xs font-bold text-slate-700 shadow-2xs transition cursor-pointer">
+                  <svg class="h-4 w-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  {{ isExportingAll ? 'Exporting CSV...' : 'Export All Branches (.CSV)' }}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. BRANCH-WISE GROUPED TABLES -->
+          <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Branch Lead Records</h2>
+                <p class="text-xs text-slate-500">Expand any branch to inspect live leads or export that branch alone</p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <input type="text" [(ngModel)]="branchSearchTerm" placeholder="Filter branches..."
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+                <button type="button" (click)="toggleAllBranches(true)"
+                  class="rounded border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                  Expand All
+                </button>
+                <button type="button" (click)="toggleAllBranches(false)"
+                  class="rounded border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                  Collapse All
+                </button>
+              </div>
+            </div>
+
+            @for (group of displayedBranches; track group.branch_name) {
+              <div class="rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden transition">
+                <div (click)="toggleBranch(group)"
+                  class="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-slate-50/70 hover:bg-slate-100/60 cursor-pointer border-b border-slate-100 transition">
+                  <div class="flex items-center gap-2.5">
+                    <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 text-xs font-black">
+                      {{ group.branch_name.charAt(0) }}
+                    </span>
+                    <h3 class="text-sm font-bold text-slate-900">{{ group.branch_name }}</h3>
+                    <span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.2 text-[11px] font-bold text-indigo-700">
+                      {{ group.total_leads }} leads
+                    </span>
+                    <span class="text-[11px] font-medium text-slate-500">({{ group.percentage_of_total }}%)</span>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    @if (group.isLoaded && group.valid_otp_count !== undefined) {
+                      <span class="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700">
+                        {{ group.valid_otp_count }} Valid
+                      </span>
+                    }
+                    <button type="button" (click)="exportBranch(group, $event)"
+                      [disabled]="exportingBranchName === group.branch_name"
+                      class="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition shadow-2xs cursor-pointer">
+                      <svg class="h-3 w-3 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                      </svg>
+                      {{ exportingBranchName === group.branch_name ? 'Exporting...' : 'Export Branch' }}
+                    </button>
+                    <span class="text-slate-400 text-xs">{{ group.isExpanded ? '▲' : '▼' }}</span>
+                  </div>
+                </div>
+
+                @if (group.isExpanded) {
+                  @if (group.isLoading) {
+                    <div class="p-4 text-xs text-slate-500">Loading leads for {{ group.branch_name }}...</div>
+                  } @else if (group.error) {
+                    <div class="p-4 text-xs text-amber-700 bg-amber-50/50">{{ group.error }}</div>
+                  } @else if (group.leads.length === 0) {
+                    <div class="p-4 text-xs text-slate-500">No lead rows loaded for this branch.</div>
+                  } @else {
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-left border-collapse">
+                        <thead>
+                          <tr class="border-b border-slate-100 bg-slate-50/40 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            <th class="px-3 py-2">#</th>
+                            <th class="px-3 py-2">Entry Date</th>
+                            <th class="px-3 py-2">Name</th>
+                            <th class="px-3 py-2">Phone</th>
+                            <th class="px-3 py-2">Email</th>
+                            <th class="px-3 py-2">Class</th>
+                            <th class="px-3 py-2">OTP Status</th>
+                            <th class="px-3 py-2">Source</th>
+                            <th class="px-3 py-2 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-xs">
+                          @for (lead of group.leads; track lead.id; let idx = $index) {
+                            <tr class="hover:bg-slate-50/60 transition">
+                              <td class="px-3 py-2 text-slate-400 font-mono text-[11px]">{{ ((group.currentPage - 1) * 50) + idx + 1 }}</td>
+                              <td class="px-3 py-2 text-slate-500 whitespace-nowrap">{{ lead.entrydate }}</td>
+                              <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
+                                  <span>{{ lead.name }}</span>
+                                  @if (lead.name_duplicate_count && lead.name_duplicate_count > 1) {
+                                    <span class="rounded-full bg-purple-50 border border-purple-200 px-1.5 py-0.2 text-[10px] font-bold text-purple-700">
+                                      {{ lead.name_duplicate_count }}x
+                                    </span>
+                                  }
+                                </div>
+                              </td>
+                              <td class="px-3 py-2 text-slate-700 whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
+                                  <span>{{ lead.phone }}</span>
+                                  @if (lead.phone_duplicate_count && lead.phone_duplicate_count > 1) {
+                                    <span class="rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.2 text-[10px] font-bold text-amber-700">
+                                      {{ lead.phone_duplicate_count }}x
+                                    </span>
+                                  }
+                                </div>
+                              </td>
+                              <td class="px-3 py-2 text-slate-500 truncate max-w-[160px]" [title]="lead.parent_email">
+                                {{ lead.parent_email || '—' }}
+                              </td>
+                              <td class="px-3 py-2 text-slate-700 whitespace-nowrap">
+                                <div class="flex items-center gap-1">
+                                  <span>{{ lead.class || '—' }}</span>
+                                  @if (lead.class_count && lead.class_count > 1) {
+                                    <span class="rounded-full bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700">
+                                      {{ lead.class_count }}x
+                                    </span>
+                                  }
+                                </div>
+                              </td>
+                              <td class="px-3 py-2 whitespace-nowrap">
+                                @if (lead.otp_validation === 'VALID' || lead.otp_validation === 'Valid' || lead.otp_validation === '1') {
+                                  <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> VALID
+                                  </span>
+                                } @else {
+                                  <span class="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-600">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span> {{ lead.otp_validation || 'INVALID' }}
+                                  </span>
+                                }
+                              </td>
+                              <td class="px-3 py-2 whitespace-nowrap">
+                                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                  {{ lead.utm_source || 'direct' }}
+                                </span>
+                              </td>
+                              <td class="px-3 py-2 text-right whitespace-nowrap">
+                                <button type="button" (click)="openLeadDetail(lead)"
+                                  class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition cursor-pointer">
+                                  View
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+
+                    @if (group.totalPages > 1) {
+                      <div class="px-3 py-2 border-t border-slate-100 bg-slate-50/40 flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Page {{ group.currentPage }} of {{ group.totalPages }}</span>
+                        <div class="flex gap-1.5">
+                          <button type="button" [disabled]="group.currentPage <= 1"
+                            (click)="loadBranchLeads(group, group.currentPage - 1)"
+                            class="rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold disabled:opacity-40 cursor-pointer">
+                            Prev
+                          </button>
+                          <button type="button" [disabled]="group.currentPage >= group.totalPages"
+                            (click)="loadBranchLeads(group, group.currentPage + 1)"
+                            class="rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold disabled:opacity-40 cursor-pointer">
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  }
+                }
+              </div>
+            }
+          </section>
+
+        }
+      }
+
+    </main>
+  </div>
+
+  <!-- SLIDE-OVER LEAD DETAIL DRAWER -->
+  <app-lead-detail-drawer
+    [lead]="selectedLeadForDetail"
+    [moduleLabel]="activeModuleLabel"
+    (close)="closeLeadDetail()">
+  </app-lead-detail-drawer>
+</div>

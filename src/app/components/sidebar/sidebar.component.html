@@ -72,6 +72,7 @@
       <span class="flex-1 truncate">Dynamic Pages</span>
     </a>
     <a routerLink="/leads" routerLinkActive="bg-[#f5f3ff] text-[#8c7ae6] font-bold shadow-2xs"
+      [routerLinkActiveOptions]="{ exact: true }"
       class="group mb-1 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 transition-all duration-150 hover:bg-slate-50 hover:text-slate-900">
       <span
         class="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100/70 text-slate-500 transition group-[.bg-\[\#f5f3ff\]]:bg-[#8c7ae6] group-[.bg-\[\#f5f3ff\]]:text-white">
@@ -83,6 +84,16 @@
         </svg>
       </span>
       <span class="flex-1 truncate">Lead List</span>
+    </a>
+    <a routerLink="/leads/analysis" routerLinkActive="bg-[#f5f3ff] text-[#8c7ae6] font-bold shadow-2xs"
+      class="group mb-1 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 transition-all duration-150 hover:bg-slate-50 hover:text-slate-900">
+      <span
+        class="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100/70 text-slate-500 transition group-[.bg-\[\#f5f3ff\]]:bg-[#8c7ae6] group-[.bg-\[\#f5f3ff\]]:text-white">
+        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+      </span>
+      <span class="flex-1 truncate">Branch Analysis</span>
     </a>
     <a routerLink="/documents" routerLinkActive="bg-[#f5f3ff] text-[#8c7ae6] font-bold shadow-2xs"
       class="group mb-1 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 transition-all duration-150 hover:bg-slate-50 hover:text-slate-900">

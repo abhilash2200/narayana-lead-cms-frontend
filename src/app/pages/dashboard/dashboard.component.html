@@ -31,23 +31,11 @@
                 <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">
                   Ads Performance & Quality Dashboard
                 </h1>
-                <button type="button" (click)="toggleDemoMode()"
-                  [class.bg-purple-50]="isDemoMode"
-                  [class.border-purple-200]="isDemoMode"
-                  [class.text-purple-700]="isDemoMode"
-                  [class.bg-emerald-50]="!isDemoMode"
-                  [class.border-emerald-200]="!isDemoMode"
-                  [class.text-emerald-700]="!isDemoMode"
-                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold border transition hover:opacity-85 shadow-2xs cursor-pointer"
-                  [title]="isDemoMode ? 'Showing rich dummy data. Click to switch to Live API feed.' : 'Showing live API data. Click to switch to Demo data preview.'">
-                  @if (isDemoMode) {
-                    <span class="h-1.5 w-1.5 rounded-full bg-purple-600"></span>
-                    <span>Demo Analytics (Dummy Data)</span>
-                  } @else {
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Live API Feed</span>
-                  }
-                </button>
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10px] font-extrabold shadow-2xs">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>Live API Feed</span>
+                </span>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">
                 {{ todayFormattedDate }} • Active Lead Inflow Monitoring
@@ -70,6 +58,7 @@
               <select id="module-select" [(ngModel)]="filterState.selectedModuleKey" (ngModelChange)="onModuleChange()"
                 [disabled]="isLoadingModules"
                 class="h-8 rounded-lg border border-indigo-200 bg-white pl-2.5 pr-7 text-xs font-bold text-indigo-950 shadow-2xs outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 cursor-pointer">
+                <option [value]="allModulesKey">All Modules</option>
                 @for (mod of modules; track mod.key) {
                   <option [value]="mod.key">{{ mod.label }}</option>
                 }

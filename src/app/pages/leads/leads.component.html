@@ -22,7 +22,7 @@
             <select id="module-select" [(ngModel)]="selectedModuleKey" (ngModelChange)="onModuleChange()"
               [disabled]="isLoadingModules"
               class="h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs font-semibold text-slate-800 shadow-xs outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:opacity-50">
-              <option value="">-- Choose Lead Module --</option>
+              <option [value]="allModulesKey">All Modules</option>
               @for (mod of modules; track mod.key) {
               <option [value]="mod.key">{{ mod.label }}</option>
               }
@@ -119,9 +119,7 @@
                   <option value="unique">Phone: Unique Only</option>
                   <option value="duplicates_only">Phone: Duplicates Only</option>
                 </select>
-                <svg class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
+                <svg class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
               </div>
 
               <!-- NAME MODE DROPDOWN SELECTOR -->
@@ -132,9 +130,7 @@
                   <option value="unique">Name: Unique Only</option>
                   <option value="duplicates_only">Name: Duplicates Only</option>
                 </select>
-                <svg class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
+                <svg class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
               </div>
 
               <!-- DUPLICATE PHONE LEADS COUNT PILL -->
@@ -249,22 +245,26 @@
                 (dropped)="onColumnDrop($event.event, $event.index)"
                 (dragEnded)="onColumnDragEnd()" />
 
+              <!-- BRANCH ANALYSIS BUTTON -->
+              <button type="button" (click)="navigateToBranchAnalysis()"
+                [class.opacity-60]="!hasDataFilters"
+                class="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 cursor-pointer"
+                [title]="hasDataFilters ? 'View Branch Analysis for filtered leads' : 'Apply a filter first to run Branch Analysis'">
+                <svg class="h-3.5 w-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <span>Branch Analysis</span>
+              </button>
+
               <!-- EXPORT CSV BUTTON -->
               <button type="button" (click)="exportCsv()" [disabled]="isExporting || leads.length === 0"
                 class="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
                 @if (isExporting) {
-                <svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                </svg>
-                Exporting...
+                  <svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                  Exporting...
                 } @else {
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 3v12"></path>
-                  <path d="m7 10 5 5 5-5"></path>
-                  <path d="M5 21h14"></path>
-                </svg>
-                Export
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14" /></svg>
+                  Export
                 }
               </button>
             </div>
@@ -296,7 +296,16 @@
             }
 
             @if (advancedFilterGroups.length === 0) {
-              <span class="text-xs text-slate-400 italic">No additional attribute dropdowns available for this module.</span>
+              <div class="relative inline-flex items-center">
+                <select [(ngModel)]="backendFilters.otp_validation" (ngModelChange)="onBackendFilterChange()"
+                  class="h-8 appearance-none rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 text-xs font-semibold text-slate-700 shadow-2xs outline-none hover:bg-slate-50 focus:border-[#8c7ae6]">
+                  <option value="">OTP Status: All</option>
+                  <option value="VALID">VALID</option>
+                  <option value="INVALID">INVALID</option>
+                </select>
+                <svg class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+              </div>
+              <span class="text-xs text-slate-400 italic">Select a specific module for branch/city/class dropdowns.</span>
             }
           </div>
 

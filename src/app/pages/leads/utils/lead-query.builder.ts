@@ -2,8 +2,14 @@ import {
   BackendLeadFilters,
   DynamicFilterOptionGroup,
 } from '../models/lead-filter.types';
-import { LeadFilterOptions, LeadQueryParams } from '../../../services/lead.service';
+import {
+  GlobalLeadQueryParams,
+  LeadFilterOptions,
+  LeadQueryParams,
+} from '../../../services/lead.service';
 import { FILTER_KEY_TO_PARAM_MAP } from '../models/lead-columns.config';
+
+export const ALL_MODULES_KEY = 'all';
 
 export const PREFERRED_FILTER_ORDER = [
   'otp_validation',
@@ -95,12 +101,15 @@ export function constructLeadQueryParams(options: {
   backendFilters: BackendLeadFilters;
 }): LeadQueryParams {
   const params: Record<string, unknown> = {
-    module: options.selectedModuleKey,
     page: options.currentPage,
     per_page: options.perPage,
     phone_mode: options.phoneMode,
     name_mode: options.nameMode || 'all',
   };
+
+  if (options.selectedModuleKey && options.selectedModuleKey !== ALL_MODULES_KEY) {
+    params['module'] = options.selectedModuleKey;
+  }
 
   if (options.searchTerm?.trim()) params['search'] = options.searchTerm.trim();
   if (options.excludeSearchTerm?.trim()) params['exclude_search'] = options.excludeSearchTerm.trim();
@@ -190,4 +199,52 @@ export function cycleSortOrder(
   if (currentOrder === 'asc') return { key: newKey, order: 'desc' };
   if (currentOrder === 'desc') return { key: newKey, order: 'asc' };
   return { key: newKey, order: 'desc' };
+}
+
+/**
+ * Checks whether at least one data-narrowing filter (not just sort order) is active.
+ */
+export function hasDataFilterCriteria(state: {
+  searchTerm: string;
+  excludeSearchTerm: string;
+  excludeTest: boolean;
+  exactName: string;
+  exactPhone: string;
+  phoneMode: string;
+  nameMode?: string;
+  dateFrom: string;
+  dateTo: string;
+  activeBackendFilterCount: number;
+}): boolean {
+  return Boolean(
+    state.searchTerm.trim() ||
+      state.excludeSearchTerm.trim() ||
+      state.excludeTest ||
+      state.exactName.trim() ||
+      state.exactPhone.trim() ||
+      state.phoneMode !== 'all' ||
+      (state.nameMode && state.nameMode !== 'all') ||
+      state.dateFrom ||
+      state.dateTo ||
+      state.activeBackendFilterCount > 0
+  );
+}
+
+/**
+ * Extracts active filter parameters to forward to /leads/analysis route.
+ */
+export function buildAnalysisRouteQueryParams(
+  params: GlobalLeadQueryParams
+): Record<string, string> {
+  const queryParams: Record<string, string> = {};
+  const excludedKeys = new Set(['page', 'per_page', 'sort_by', 'sort_order']);
+
+  for (const [key, value] of Object.entries(params)) {
+    if (excludedKeys.has(key)) continue;
+    if (value === undefined || value === null || value === '') continue;
+    if (key === 'module' && value === ALL_MODULES_KEY) continue;
+    if ((key === 'phone_mode' || key === 'name_mode') && value === 'all') continue;
+    queryParams[key] = String(value);
+  }
+  return queryParams;
 }

@@ -7,11 +7,13 @@ import {
   switchMap,
 } from 'rxjs/operators';
 import {
+  GlobalLeadQueryParams,
   LeadItem,
   LeadMeta,
   LeadQueryParams,
   LeadService,
 } from '../../../services/lead.service';
+import { ALL_MODULES_KEY } from '../utils/lead-query.builder';
 
 export interface LeadFetchResult {
   success: boolean;
@@ -52,12 +54,25 @@ export class LeadDataCoordinator {
       .pipe(
         switchMap((params) => {
           callbacks.onFetchStart();
-          return this.leadService.getLeads(params as any).pipe(
+          const hasSpecificModule = Boolean(
+            params.module && params.module !== ALL_MODULES_KEY
+          );
+          const request$ = hasSpecificModule
+            ? this.leadService.getLeads(params as LeadQueryParams)
+            : this.leadService.queryLeads(params as GlobalLeadQueryParams);
+
+          return request$.pipe(
             catchError((err) => {
               console.error('Fetch leads error:', err);
+              const apiMsg =
+                err?.error?.error?.message ||
+                err?.error?.message ||
+                (err?.status === 429
+                  ? 'Too many requests. Please wait a moment and try again.'
+                  : 'Failed to load leads from server.');
               return of({
                 success: false,
-                message: 'Failed to load leads from server.',
+                message: apiMsg,
                 data: [] as LeadItem[],
                 meta: {} as LeadMeta,
               });
@@ -98,11 +113,11 @@ export class LeadDataCoordinator {
       .subscribe(() => callbacks.onDateChange());
   }
 
-  private currentParams: LeadQueryParams | null = null;
+  private currentParams: GlobalLeadQueryParams | null = null;
 
-  triggerFetch(params: LeadQueryParams): void {
+  triggerFetch(params: GlobalLeadQueryParams): void {
     this.currentParams = params;
-    this.fetchTrigger$.next(params);
+    this.fetchTrigger$.next(params as LeadQueryParams);
   }
 
   dispatchSearch(term: string): void { this.searchSubject.next(term); }

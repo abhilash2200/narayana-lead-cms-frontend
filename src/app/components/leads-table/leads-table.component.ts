@@ -2,8 +2,6 @@ import { Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LeadFilters } from '../filters/filters.component';
 
-import { MOCK_LEADS } from './mock-leads';
-
 export interface Lead {
   id: number;
   entryDate: string;
@@ -30,7 +28,7 @@ export interface Lead {
   styles: ``,
 })
 export class LeadsTableComponent {
-  @Input() leads: Lead[] = MOCK_LEADS;
+  @Input() leads: Lead[] = [];
 
   /*
    * ============================================================

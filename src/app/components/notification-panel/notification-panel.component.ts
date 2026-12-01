@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 export interface NotificationItem {
@@ -22,42 +22,7 @@ export class NotificationPanelComponent {
 
   activeTab: string = 'all';
 
-  
-
-  notifications: NotificationItem[] = [
-    {
-      id: '1',
-      title: 'New Student Lead Verified',
-      description: 'Rahul Sharma submitted admission inquiry from New Town branch.',
-      time: '2m ago',
-      type: 'lead',
-      read: false
-    },
-    {
-      id: '2',
-      title: 'Google Ads CPC Campaign Spike',
-      description: 'School Admission 2026 CTR increased by +19.8%.',
-      time: '18m ago',
-      type: 'campaign',
-      read: false
-    },
-    {
-      id: '3',
-      title: 'Database Auto-Sync Complete',
-      description: 'All 1,420 lead records successfully synchronized.',
-      time: '1h ago',
-      type: 'system',
-      read: true
-    },
-    {
-      id: '4',
-      title: 'New Admin Login Detected',
-      description: 'Successful administrative login from secure IP.',
-      time: '3h ago',
-      type: 'security',
-      read: true
-    }
-  ];
+  @Input() notifications: NotificationItem[] = [];
 
   get unreadCount(): number {
     return this.notifications.filter(n => !n.read).length;

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 export interface LeadFilters {
@@ -27,20 +27,7 @@ export class FiltersComponent {
     classCategory: '',
   };
 
-  landingPages: string[] = [
-    'narayanainternationalschool.net',
-    'ccnarayanacoachingcenters.com',
-    'ccnarayanacoachingcenters.com (Neet Repeater)',
-    'narayanaschoolsodisha.com',
-    'narayanaschoolsmadhyapradesh.com',
-    'narayanaschoolschhattisgarh.com',
-    'narayanaschoolsassam.com',
-    'wbnarayanaschools.in',
-    'wbnarayanaschools.in (ekidz)',
-    'Bhopal LP',
-    'Indore LP',
-    'gemsakademia.in',
-  ];
+  @Input() landingPages: string[] = [];
 
   get activeFilterCount(): number {
     return Object.values(this.filters).filter(

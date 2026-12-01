@@ -8,14 +8,14 @@ import { CommonModule } from '@angular/common';
   templateUrl: './stats.component.html',
 })
 export class StatsComponent {
-  @Input() totalLeads = 1284;
-  @Input() todayLeads = 42;
-  @Input() otpVerified = 1128;
-  @Input() conversionRate = 24.6;
-  @Input() totalLeadsTrend = '+14.8%';
-  @Input() todayLeadsTrend = '+8 vs y\'day';
-  @Input() otpRate = 87.9;
-  @Input() timeFrameLabel = 'vs last 30d';
+  @Input() totalLeads = 0;
+  @Input() todayLeads = 0;
+  @Input() otpVerified = 0;
+  @Input() conversionRate = 0;
+  @Input() totalLeadsTrend = '';
+  @Input() todayLeadsTrend = '';
+  @Input() otpRate = 0;
+  @Input() timeFrameLabel = '';
 
   formatNumber(value: number): string {
     if (value >= 1000) {

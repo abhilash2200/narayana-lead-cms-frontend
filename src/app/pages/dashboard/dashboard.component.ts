@@ -28,7 +28,7 @@ import {
   extractLeadCourse,
   formatLocalDateToYMD,
 } from './utils/ads-dashboard-calculator.util';
-import { generateAdsDashboardMockLeads } from './utils/ads-dashboard-mock.util';
+import { ALL_MODULES_KEY } from '../leads/utils/lead-query.builder';
 import { DashboardPulseQualityComponent } from './components/dashboard-pulse-quality/dashboard-pulse-quality.component';
 import { DashboardPacingBreakdownsComponent } from './components/dashboard-pacing-breakdowns/dashboard-pacing-breakdowns.component';
 import { DashboardAttributionSidebarComponent } from './components/dashboard-attribution-sidebar/dashboard-attribution-sidebar.component';
@@ -57,9 +57,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private readonly MODULE_STORAGE_KEY = 'ads_dashboard_selected_module';
   private fetchSub?: Subscription;
+  readonly allModulesKey = ALL_MODULES_KEY;
 
   // Modules & Data State
-  isDemoMode = true; // Default to rich demo data as requested by user
   modules: LeadModule[] = [];
   isLoadingModules = false;
   isLoadingLeads = false;
@@ -68,9 +68,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   // Raw leads cache for currently selected module
   rawLeads: LeadItem[] = [];
 
-  // Filter & Control State (Default: Today view as requested)
+  // Filter & Control State (Default: Today view)
   filterState: AdsDashboardFilterState = {
-    selectedModuleKey: '',
+    selectedModuleKey: ALL_MODULES_KEY,
     timeframe: 'today',
     dateFrom: '',
     dateTo: '',
@@ -103,22 +103,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   loadModules(): void {
-    if (this.isDemoMode) {
-      this.modules = [
-        { key: 'wbnarayanaschools.in', label: 'wbnarayanaschools.in (All Pages)', match: 'exact', value: 'wbnarayanaschools.in' },
-        { key: 'admissions.narayanaschools.in', label: 'admissions.narayanaschools.in (Admissions Portal)', match: 'exact', value: 'admissions.narayanaschools.in' },
-        { key: 'kolkata.narayanaschools.in', label: 'kolkata.narayanaschools.in (Kolkata Campuses)', match: 'exact', value: 'kolkata.narayanaschools.in' },
-      ];
-      const savedModuleKey = localStorage.getItem(this.MODULE_STORAGE_KEY);
-      if (savedModuleKey && this.modules.some((m) => m.key === savedModuleKey)) {
-        this.filterState.selectedModuleKey = savedModuleKey;
-      } else {
-        this.filterState.selectedModuleKey = this.modules[0].key;
-      }
-      this.loadDemoLeads();
-      return;
-    }
-
     this.isLoadingModules = true;
     this.loadError = '';
     this.cdr.markForCheck();
@@ -126,21 +110,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.leadService.getModules().subscribe({
       next: (res) => {
         this.isLoadingModules = false;
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          this.modules = res.data;
+        this.modules = res.success && Array.isArray(res.data) ? res.data : [];
 
-          const savedModuleKey = localStorage.getItem(this.MODULE_STORAGE_KEY);
-          if (savedModuleKey && this.modules.some((m) => m.key === savedModuleKey)) {
-            this.filterState.selectedModuleKey = savedModuleKey;
-          } else {
-            this.filterState.selectedModuleKey = this.modules[0].key;
-          }
-
-          this.fetchLeadsForModule();
+        const savedModuleKey = localStorage.getItem(this.MODULE_STORAGE_KEY);
+        if (
+          savedModuleKey &&
+          (savedModuleKey === ALL_MODULES_KEY ||
+            this.modules.some((m) => m.key === savedModuleKey))
+        ) {
+          this.filterState.selectedModuleKey = savedModuleKey;
         } else {
-          this.loadError = 'No lead data modules found for this organization.';
-          this.cdr.markForCheck();
+          this.filterState.selectedModuleKey = ALL_MODULES_KEY;
         }
+
+        this.fetchLeadsForModule();
       },
       error: (err) => {
         this.isLoadingModules = false;
@@ -151,45 +134,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  toggleDemoMode(): void {
-    this.isDemoMode = !this.isDemoMode;
-    if (this.isDemoMode) {
-      if (this.modules.length === 0) {
-        this.loadModules();
-      } else {
-        this.loadDemoLeads();
-      }
-      this.toast.info('Switched to Demo Analytics Mode (Realistic Dummy Data).');
-    } else {
-      this.fetchLeadsForModule();
-      this.toast.info('Switched to Live API Data Feed.');
-    }
-    this.cdr.markForCheck();
-  }
-
-  loadDemoLeads(): void {
-    this.isLoadingLeads = false;
-    this.loadError = '';
-    this.rawLeads = generateAdsDashboardMockLeads();
-    this.recalculate();
-  }
-
   onModuleChange(): void {
     if (!this.filterState.selectedModuleKey) return;
     localStorage.setItem(this.MODULE_STORAGE_KEY, this.filterState.selectedModuleKey);
-    if (this.isDemoMode) {
-      this.loadDemoLeads();
-    } else {
-      this.fetchLeadsForModule();
-    }
+    this.fetchLeadsForModule();
   }
 
   fetchLeadsForModule(): void {
-    if (this.isDemoMode) {
-      this.loadDemoLeads();
-      return;
-    }
-
     if (!this.filterState.selectedModuleKey) return;
 
     this.isLoadingLeads = true;
@@ -197,30 +148,50 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.fetchSub?.unsubscribe();
     this.cdr.markForCheck();
 
-    // Fetch leads for module (using standard supported batch limit 100)
-    this.fetchSub = this.leadService
-      .getLeads({
-        module: this.filterState.selectedModuleKey,
-        per_page: 100,
-        page: 1,
-      })
-      .subscribe({
-        next: (res) => {
-          this.isLoadingLeads = false;
-          if (res.success && Array.isArray(res.data)) {
-            this.rawLeads = res.data;
-          } else {
-            this.rawLeads = [];
-          }
-          this.recalculate();
-        },
-        error: (err) => {
-          this.isLoadingLeads = false;
-          this.loadError = 'Could not load leads for the selected module from API.';
-          console.error('Error fetching leads:', err);
-          this.recalculate();
-        },
-      });
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const yesterdayStr = formatLocalDateToYMD(yesterday);
+    const todayStr = formatLocalDateToYMD(now);
+    const queryDateFrom =
+      this.filterState.dateFrom && this.filterState.dateFrom < yesterdayStr
+        ? this.filterState.dateFrom
+        : yesterdayStr;
+    const queryDateTo =
+      this.filterState.dateTo && this.filterState.dateTo > todayStr
+        ? this.filterState.dateTo
+        : todayStr;
+
+    const isAllModules = this.filterState.selectedModuleKey === ALL_MODULES_KEY;
+    const request$ = isAllModules
+      ? this.leadService.queryLeads({
+          date_from: queryDateFrom,
+          date_to: queryDateTo,
+          per_page: 100,
+          page: 1,
+        })
+      : this.leadService.getLeads({
+          module: this.filterState.selectedModuleKey,
+          date_from: queryDateFrom,
+          date_to: queryDateTo,
+          per_page: 100,
+          page: 1,
+        });
+
+    this.fetchSub = request$.subscribe({
+      next: (res) => {
+        this.isLoadingLeads = false;
+        this.rawLeads = res.success && Array.isArray(res.data) ? res.data : [];
+        this.recalculate();
+      },
+      error: (err) => {
+        this.isLoadingLeads = false;
+        this.rawLeads = [];
+        this.loadError = 'Could not load live leads from API.';
+        console.error('Error fetching leads:', err);
+        this.recalculate();
+      },
+    });
   }
 
   setTimeframe(tf: AdsTimeframePreset): void {
@@ -272,7 +243,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         break;
     }
 
-    this.recalculate();
+    this.fetchLeadsForModule();
   }
 
   onCustomDateRangeChange(range: { startDate: string; endDate: string }): void {
@@ -280,7 +251,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.filterState.timeframe = 'custom';
     this.filterState.dateFrom = range.startDate;
     this.filterState.dateTo = range.endDate;
-    this.recalculate();
+    this.fetchLeadsForModule();
   }
 
   onCourseFilterChange(course: string): void {
@@ -309,14 +280,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get selectedModuleLabel(): string {
+    if (this.filterState.selectedModuleKey === ALL_MODULES_KEY) return 'All Modules';
     const mod = this.modules.find((m) => m.key === this.filterState.selectedModuleKey);
     return mod ? mod.label : 'Select Lead Module';
   }
 
   navigateToLeads(): void {
-    this.router.navigate(['/leads'], {
-      queryParams: { module: this.filterState.selectedModuleKey },
-    });
+    const queryParams =
+      this.filterState.selectedModuleKey && this.filterState.selectedModuleKey !== ALL_MODULES_KEY
+        ? { module: this.filterState.selectedModuleKey }
+        : undefined;
+    this.router.navigate(['/leads'], { queryParams });
   }
 
   navigateToAddPage(): void {

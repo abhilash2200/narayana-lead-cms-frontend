@@ -52,6 +52,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'leads/analysis',
+    loadComponent: () =>
+      import('./pages/lead-analysis/lead-analysis.component').then(
+        (m) => m.LeadAnalysisComponent,
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: 'leads',
     loadComponent: () =>
       import('./pages/leads/leads.component').then((m) => m.LeadsComponent),

@@ -1,5 +1,13 @@
-import { Subscription } from 'rxjs';
-import { LeadItem, LeadQueryParams, LeadService } from '../../../services/lead.service';
+import { EMPTY, Subscription } from 'rxjs';
+import { expand, reduce } from 'rxjs/operators';
+import {
+  GlobalLeadQueryParams,
+  LeadItem,
+  LeadQueryParams,
+  LeadService,
+} from '../../../services/lead.service';
+import { exportLeadsToCsv } from '../../lead-analysis/utils/lead-analysis-export.util';
+import { ALL_MODULES_KEY } from './lead-query.builder';
 
 export function computeDisplayedPages(currentPage: number, totalPages: number): number[] {
   const pages: number[] = [];
@@ -31,9 +39,37 @@ export function downloadBlobAsFile(blob: Blob, filename: string): void {
   window.URL.revokeObjectURL(url);
 }
 
+/**
+ * Paginates through /leads/query (per_page=100 max) to retrieve all matching leads.
+ */
+export function fetchAllQueryLeads(
+  leadService: LeadService,
+  params: GlobalLeadQueryParams,
+  maxPages = 50
+) {
+  const baseParams: GlobalLeadQueryParams = { ...params, per_page: 100 };
+
+  return leadService.queryLeads({ ...baseParams, page: 1 }).pipe(
+    expand((res) => {
+      const currentPage = res.meta?.page ?? 1;
+      const totalPages = Math.min(res.meta?.total_pages ?? 1, maxPages);
+      if (res.success && currentPage < totalPages) {
+        return leadService.queryLeads({ ...baseParams, page: currentPage + 1 });
+      }
+      return EMPTY;
+    }),
+    reduce((acc, res) => {
+      if (res.success && Array.isArray(res.data)) {
+        return acc.concat(res.data);
+      }
+      return acc;
+    }, [] as LeadItem[])
+  );
+}
+
 export function executeLeadExport(
   leadService: LeadService,
-  params: LeadQueryParams,
+  params: GlobalLeadQueryParams,
   moduleKey: string,
   onSuccess: () => void,
   onError: (err: unknown) => void
@@ -42,7 +78,22 @@ export function executeLeadExport(
   delete exportParams.page;
   delete exportParams.per_page;
 
-  return leadService.exportLeads(exportParams).subscribe({
+  if (!moduleKey || moduleKey === ALL_MODULES_KEY) {
+    return fetchAllQueryLeads(leadService, exportParams).subscribe({
+      next: (leads) => {
+        if (leads.length === 0) {
+          onError(new Error('No leads available to export.'));
+          return;
+        }
+        const filename = `leads_all_modules_${new Date().toISOString().split('T')[0]}.csv`;
+        exportLeadsToCsv(leads, filename);
+        onSuccess();
+      },
+      error: (err) => onError(err),
+    });
+  }
+
+  return leadService.exportLeads(exportParams as LeadQueryParams).subscribe({
     next: (blob) => {
       const filename = `leads_${moduleKey}_${new Date().toISOString().split('T')[0]}.csv`;
       downloadBlobAsFile(blob, filename);

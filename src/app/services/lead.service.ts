@@ -57,6 +57,92 @@ export interface LeadMeta {
   request_id?: string;
 }
 
+export interface LeadQueryMeta {
+  page: number;
+  per_page: number;
+  total: number;
+  filtered: number;
+  total_pages: number;
+  request_id?: string;
+}
+
+export type LeadBreakdownGroup =
+  | 'city'
+  | 'branch'
+  | 'board'
+  | 'class'
+  | 'class_category'
+  | 'reservation_type'
+  | 'otp_validation'
+  | 'redirect_from'
+  | 'utm_source'
+  | 'utm_medium'
+  | 'utm_campaign';
+
+export interface LeadBreakdownItem {
+  value: string | null;
+  lead_count: number;
+}
+
+export interface LeadBreakdownMeta {
+  group_by: LeadBreakdownGroup;
+  page: number;
+  per_page: number;
+  total_groups: number;
+  total_leads: number;
+  total_pages: number;
+  request_id?: string;
+}
+
+export interface LeadBreakdownResponse {
+  success: boolean;
+  message: string;
+  data: LeadBreakdownItem[];
+  meta: LeadBreakdownMeta;
+}
+
+export interface GlobalLeadQueryParams {
+  module?: string;
+  page?: number;
+  per_page?: number;
+  search?: string;
+  exclude_search?: string;
+  name?: string;
+  phone?: string;
+  phone_mode?: 'all' | 'unique' | 'duplicates_only';
+  name_mode?: 'all' | 'unique' | 'duplicates_only';
+  date_from?: string;
+  date_to?: string;
+  redirect_from?: string;
+  otp_validation?: 'VALID' | 'INVALID' | string;
+  city?: string;
+  branch?: string;
+  board?: string;
+  class?: string;
+  class_category?: string;
+  reservation_type?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  sort_by?:
+    | 'id'
+    | 'entrydate'
+    | 'name'
+    | 'phone'
+    | 'city'
+    | 'branch'
+    | 'class'
+    | 'otp_validation'
+    | 'utm_source'
+    | string;
+  sort_order?: 'asc' | 'desc';
+  [key: string]: unknown;
+}
+
+export interface LeadBreakdownParams extends GlobalLeadQueryParams {
+  group_by: LeadBreakdownGroup;
+}
+
 export interface LeadFilterOptions {
   redirect_from?: string[];
   class_category?: string[];
@@ -211,6 +297,38 @@ export class LeadService {
    */
   getLeads(params: LeadQueryParams): Observable<LeadListResponse> {
     return this.api.get<LeadListResponse>(API_ENDPOINTS.LEADS.BASE, params);
+  }
+
+  /**
+   * Cross-module lead query endpoint (module parameter is optional)
+   * GET /api/v1/backend/leads/query
+   */
+  queryLeads(params: GlobalLeadQueryParams): Observable<LeadListResponse> {
+    return this.api.get<LeadListResponse>(
+      API_ENDPOINTS.LEADS.QUERY,
+      this.cleanGlobalParams(params)
+    );
+  }
+
+  /**
+   * Aggregated breakdown report endpoint grouped by a selected dimension
+   * GET /api/v1/backend/leads/breakdown?group_by=...
+   */
+  getBreakdown(params: LeadBreakdownParams): Observable<LeadBreakdownResponse> {
+    return this.api.get<LeadBreakdownResponse>(
+      API_ENDPOINTS.LEADS.BREAKDOWN,
+      this.cleanGlobalParams(params)
+    );
+  }
+
+  private cleanGlobalParams(params: Record<string, unknown>): Record<string, string> {
+    const cleaned: Record<string, string> = {};
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined || value === null || value === '') continue;
+      if (key === 'module' && (value === 'all' || value === '__ALL__')) continue;
+      cleaned[key] = String(value);
+    }
+    return cleaned;
   }
 
   /**
