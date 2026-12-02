@@ -43,7 +43,7 @@
         <button type="button" (click)="activeMetric = activeMetric === 'inbound' ? 'all' : 'inbound'"
           class="flex items-center gap-1.5 transition hover:opacity-80"
           [class.opacity-40]="activeMetric === 'outbound'">
-          <span class="h-2.5 w-2.5 rounded-full bg-[#8c7ae6] shadow-2xs"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-[#137cbc] shadow-2xs"></span>
           <span>Inbound</span>
         </button>
 
@@ -86,8 +86,8 @@
         
         <defs>
           <linearGradient id="inboundGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#8c7ae6" stop-opacity="0.35" />
-            <stop offset="100%" stop-color="#8c7ae6" stop-opacity="0.0" />
+            <stop offset="0%" stop-color="#137cbc" stop-opacity="0.35" />
+            <stop offset="100%" stop-color="#137cbc" stop-opacity="0.0" />
           </linearGradient>
         </defs>
 
@@ -98,7 +98,7 @@
 
         <!-- INBOUND LINE -->
         @if (activeMetric !== 'outbound') {
-        <polyline [attr.points]="inboundPoints" fill="none" stroke="#8c7ae6" stroke-width="2.5"
+        <polyline [attr.points]="inboundPoints" fill="none" stroke="#137cbc" stroke-width="2.5"
           stroke-linecap="round" stroke-linejoin="round" />
         }
 
@@ -111,7 +111,7 @@
         <!-- INBOUND INTERACTIVE DOTS -->
         @if (activeMetric !== 'outbound') {
         @for (point of inboundChartPoints; track point.month) {
-        <circle [attr.cx]="point.x" [attr.cy]="point.y" r="4" fill="white" stroke="#8c7ae6" stroke-width="2.5"
+        <circle [attr.cx]="point.x" [attr.cy]="point.y" r="4" fill="white" stroke="#137cbc" stroke-width="2.5"
           (mouseenter)="hoveredPoint = { month: point.month, inbound: point.value, outbound: point.outboundValue }"
           (mouseleave)="hoveredPoint = null"
           class="cursor-pointer transition-all duration-150 hover:r-6 hover:stroke-[3px]">
@@ -141,7 +141,7 @@
           (mouseleave)="hoveredPoint = null">
           <div class="w-full max-w-[20px] flex items-end justify-center gap-1 h-[150px]">
             @if (activeMetric !== 'outbound') {
-            <div class="w-2.5 rounded-t-sm bg-[#8c7ae6] transition-all duration-300 group-hover:brightness-110"
+            <div class="w-2.5 rounded-t-sm bg-[#137cbc] transition-all duration-300 group-hover:brightness-110"
               [style.height.%]="item.inboundHeight"></div>
             }
             @if (activeMetric !== 'inbound') {

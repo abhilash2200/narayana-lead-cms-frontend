@@ -5,7 +5,7 @@
     <!-- MODAL HEADER -->
     <div class="flex items-start justify-between border-b border-slate-100 pb-4">
       <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f5f3ff] text-[#8c7ae6]">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eef7fc] text-[#137cbc]">
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -48,7 +48,7 @@
         </label>
         @if (isLoadingRevisions) {
         <div class="flex items-center gap-2 text-xs text-slate-500">
-          <svg class="h-3.5 w-3.5 svg-spinner text-[#8c7ae6]" viewBox="0 0 24 24" fill="none">
+          <svg class="h-3.5 w-3.5 svg-spinner text-[#137cbc]" viewBox="0 0 24 24" fill="none">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
           </svg>
@@ -56,7 +56,7 @@
         </div>
         } @else if (availableRevisions.length > 0) {
         <select [(ngModel)]="selectedSourceRevisionId" (ngModelChange)="onRevisionSelectChange()"
-          class="h-8.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#8c7ae6] focus:ring-1 focus:ring-[#8c7ae6]">
+          class="h-8.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#137cbc] focus:ring-1 focus:ring-[#137cbc]">
           @for (rev of availableRevisions; track rev.id) {
           <option [ngValue]="rev.id">
             v{{ rev.version_no }} [{{ rev.status || 'DRAFT' }}] — {{ rev.title }} (Rev #{{ rev.id }})
@@ -83,7 +83,7 @@
             Target City <span class="text-red-500">*</span>
           </label>
           <select [(ngModel)]="targetCityId" (ngModelChange)="onCityChange()"
-            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#8c7ae6] focus:bg-white focus:ring-2 focus:ring-[#8c7ae6]/10">
+            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#137cbc] focus:bg-white focus:ring-2 focus:ring-[#137cbc]/10">
             <option [ngValue]="null">Select City</option>
             @for (city of cities; track city.id) {
             <option [ngValue]="city.id" class="capitalize">{{ city.name }}</option>
@@ -98,7 +98,7 @@
           </label>
           <div class="relative">
             <select [(ngModel)]="targetBranchId" (ngModelChange)="onBranchChange()" [disabled]="!targetCityId || isLoadingBranches"
-              class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#8c7ae6] focus:bg-white focus:ring-2 focus:ring-[#8c7ae6]/10 disabled:opacity-50">
+              class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#137cbc] focus:bg-white focus:ring-2 focus:ring-[#137cbc]/10 disabled:opacity-50">
               @if (isLoadingBranches) {
               <option [ngValue]="null">Loading branches...</option>
               } @else {
@@ -110,7 +110,7 @@
             </select>
             @if (isLoadingBranches) {
             <div class="pointer-events-none absolute inset-y-0 right-2 flex items-center pr-1.5">
-              <svg class="h-3.5 w-3.5 svg-spinner text-[#8c7ae6]" viewBox="0 0 24 24" fill="none">
+              <svg class="h-3.5 w-3.5 svg-spinner text-[#137cbc]" viewBox="0 0 24 24" fill="none">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
               </svg>
@@ -125,7 +125,7 @@
             Target Class
           </label>
           <select [(ngModel)]="targetClassId" (ngModelChange)="onClassChange()" [disabled]="!targetBranchId"
-            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#8c7ae6] focus:bg-white focus:ring-2 focus:ring-[#8c7ae6]/10 disabled:opacity-50">
+            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 capitalize outline-none transition focus:border-[#137cbc] focus:bg-white focus:ring-2 focus:ring-[#137cbc]/10 disabled:opacity-50">
             <option [ngValue]="null">All Classes</option>
             @for (cls of classes; track cls.id) {
             <option [ngValue]="cls.id" class="capitalize">{{ cls.name }}</option>
@@ -167,7 +167,7 @@
           Page Title <span class="text-red-500">*</span>
         </label>
         <input type="text" [(ngModel)]="title" (input)="onTitleInput()" placeholder="e.g. Kolkata - Saltlake - Class 1"
-          class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#8c7ae6] focus:ring-2 focus:ring-[#8c7ae6]/10" />
+          class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#137cbc] focus:ring-2 focus:ring-[#137cbc]/10" />
       </div>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -176,7 +176,7 @@
             SEO Title
           </label>
           <input type="text" [(ngModel)]="seoTitle" (input)="onSeoTitleInput()" placeholder="SEO meta title"
-            class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#8c7ae6] focus:ring-2 focus:ring-[#8c7ae6]/10" />
+            class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#137cbc] focus:ring-2 focus:ring-[#137cbc]/10" />
         </div>
 
         <div>
@@ -184,7 +184,7 @@
             SEO Description
           </label>
           <input type="text" [(ngModel)]="seoDescription" (input)="onSeoDescriptionInput()" placeholder="SEO meta description"
-            class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#8c7ae6] focus:ring-2 focus:ring-[#8c7ae6]/10" />
+            class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#137cbc] focus:ring-2 focus:ring-[#137cbc]/10" />
         </div>
       </div>
     </div>
@@ -204,7 +204,7 @@
       </button>
 
       <button type="button" (click)="submitClone()" [disabled]="!canSubmit"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-[#8c7ae6] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#7158e2] transition disabled:cursor-not-allowed disabled:opacity-50">
+        class="inline-flex items-center gap-1.5 rounded-lg bg-[#137cbc] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0f659a] transition disabled:cursor-not-allowed disabled:opacity-50">
         @if (isCloning) {
         <svg class="h-3.5 w-3.5 svg-spinner text-white" viewBox="0 0 24 24" fill="none">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
