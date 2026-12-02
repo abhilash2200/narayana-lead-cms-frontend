@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastService } from '../../core/services/toast.service';
-import { Subscription } from 'rxjs';
+import { Subscription, distinctUntilChanged } from 'rxjs';
 
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { TopbarComponent } from '../../components/topbar/topbar.component';
@@ -59,6 +59,8 @@ export class LeadsComponent implements OnInit, OnDestroy {
   utmSourceCounts = new Map<string, number>();
   classCounts = new Map<string, number>();
   isLoadingLeads = false;
+  isSlowLoading = false;
+  lastResponseMs: number | null = null;
   loadError = '';
   cachedDisplayedPages: number[] = [];
 
@@ -133,11 +135,20 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.coordinator.init({
       onFetchStart: () => {
         this.isLoadingLeads = true;
+        this.isSlowLoading = false;
         this.loadError = '';
         this.cdr.markForCheck();
       },
-      onFetchSuccess: (data, meta, key) => {
+      onSlowRequest: () => {
+        if (this.isLoadingLeads) {
+          this.isSlowLoading = true;
+          this.cdr.markForCheck();
+        }
+      },
+      onFetchSuccess: (data, meta, key, elapsedMs) => {
         this.isLoadingLeads = false;
+        this.isSlowLoading = false;
+        this.lastResponseMs = elapsedMs ?? null;
         this.leads = data;
         this.meta = meta;
         this.branchCounts = computeBranchCounts(data);
@@ -149,6 +160,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
       },
       onFetchError: (error) => {
         this.isLoadingLeads = false;
+        this.isSlowLoading = false;
         this.leads = [];
         this.loadError = error;
         this.updateDisplayedPages();
@@ -166,6 +178,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
       onDateChange: () => this.onFilterTrigger(),
     });
 
+    this.subscribeToRouteModule();
     this.loadModules();
   }
 
@@ -181,11 +194,9 @@ export class LeadsComponent implements OnInit, OnDestroy {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
-    if (!target.closest('#columns-dropdown-wrapper')) {
-      if (this.isColumnsDropdownOpen) {
-        this.isColumnsDropdownOpen = false;
-        this.cdr.markForCheck();
-      }
+    if (!target.closest('#columns-dropdown-wrapper') && this.isColumnsDropdownOpen) {
+      this.isColumnsDropdownOpen = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -201,6 +212,28 @@ export class LeadsComponent implements OnInit, OnDestroy {
   onResizeStart(e: MouseEvent, key: string): void { this.columnManager.startResize(e, key, () => this.cdr.markForCheck()); }
   resetColWidths(): void { this.columnManager.resetColWidths(); this.cdr.markForCheck(); }
 
+  private subscribeToRouteModule(): void {
+    this.routeSub?.unsubscribe();
+    this.routeSub = this.route.queryParams
+      .pipe(distinctUntilChanged((a, b) => a['module'] === b['module']))
+      .subscribe((params) => {
+        const requested = params['module'];
+        const nextKey = requested && requested !== ALL_MODULES_KEY ? requested : ALL_MODULES_KEY;
+        if (nextKey === this.selectedModuleKey) return;
+
+        this.selectedModuleKey = nextKey;
+        this.currentPage = 1;
+        if (nextKey === ALL_MODULES_KEY) {
+          this.activeModuleLabel = 'All Modules';
+          this.filterOptions = null;
+        } else {
+          this.activeModuleLabel = this.modules.find((m) => m.key === nextKey)?.label ?? nextKey;
+          this.loadFilterOptions();
+        }
+        this.fetchLeads();
+      });
+  }
+
   loadModules(): void {
     this.modulesSub?.unsubscribe();
     this.isLoadingModules = true;
@@ -211,23 +244,17 @@ export class LeadsComponent implements OnInit, OnDestroy {
         this.isLoadingModules = false;
         if (response.success && Array.isArray(response.data)) {
           this.modules = response.data;
-
-          this.routeSub = this.route.queryParams.subscribe((params) => {
-            const requestedModule = params['module'];
-            if (requestedModule && this.modules.some((m) => m.key === requestedModule)) {
-              this.selectedModuleKey = requestedModule;
-              this.activeModuleLabel = this.modules.find((m) => m.key === requestedModule)?.label ?? '';
-              this.currentPage = 1;
-              this.loadFilterOptions();
-              this.fetchLeads();
+          if (this.selectedModuleKey && this.selectedModuleKey !== ALL_MODULES_KEY) {
+            const matched = this.modules.find((m) => m.key === this.selectedModuleKey);
+            if (matched) {
+              this.activeModuleLabel = matched.label;
             } else {
               this.selectedModuleKey = ALL_MODULES_KEY;
               this.activeModuleLabel = 'All Modules';
               this.filterOptions = null;
-              this.currentPage = 1;
               this.fetchLeads();
             }
-          });
+          }
         }
         this.cdr.markForCheck();
       },
@@ -294,42 +321,33 @@ export class LeadsComponent implements OnInit, OnDestroy {
     });
   }
 
+  private syncFromCache(cached: { leads: LeadItem[]; meta: LeadMeta }): void {
+    this.isLoadingLeads = false;
+    this.isSlowLoading = false;
+    this.lastResponseMs = 0;
+    this.leads = cached.leads;
+    this.meta = cached.meta;
+    this.branchCounts = computeBranchCounts(cached.leads);
+    this.utmSourceCounts = computeUtmSourceCounts(cached.leads);
+    this.classCounts = computeClassCounts(cached.leads);
+    this.updateDisplayedPages();
+    this.cdr.markForCheck();
+  }
+
   fetchLeads(): void {
     if (!this.selectedModuleKey) return;
-
     const params = this.buildParams();
-    const cacheKey = JSON.stringify(params);
-
-    if (this.coordinator.hasCache(cacheKey)) {
-      const cached = this.coordinator.getCache(cacheKey)!;
-      this.leads = cached.leads;
-      this.meta = cached.meta;
-      this.branchCounts = computeBranchCounts(cached.leads);
-      this.utmSourceCounts = computeUtmSourceCounts(cached.leads);
-      this.classCounts = computeClassCounts(cached.leads);
-      this.updateDisplayedPages();
-      this.cdr.markForCheck();
-      return;
-    }
-
+    const cached = this.coordinator.getCache(JSON.stringify(params));
+    if (cached) { this.syncFromCache(cached); return; }
     this.coordinator.triggerFetch(params);
   }
 
   buildParams(): LeadQueryParams {
     return constructLeadQueryParams({
-      selectedModuleKey: this.selectedModuleKey,
-      currentPage: this.currentPage,
-      perPage: this.perPage,
-      phoneMode: this.phoneMode,
-      nameMode: this.nameMode,
-      searchTerm: this.searchTerm,
-      excludeSearchTerm: this.excludeSearchTerm,
-      exactName: this.exactName,
-      exactPhone: this.exactPhone,
-      dateFrom: this.dateFrom,
-      dateTo: this.dateTo,
-      sortKey: this.sortKey,
-      sortOrder: this.sortOrder,
+      selectedModuleKey: this.selectedModuleKey, currentPage: this.currentPage, perPage: this.perPage,
+      phoneMode: this.phoneMode, nameMode: this.nameMode, searchTerm: this.searchTerm,
+      excludeSearchTerm: this.excludeSearchTerm, exactName: this.exactName, exactPhone: this.exactPhone,
+      dateFrom: this.dateFrom, dateTo: this.dateTo, sortKey: this.sortKey, sortOrder: this.sortOrder,
       backendFilters: this.backendFilters,
     });
   }
@@ -340,7 +358,6 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   private onFilterTrigger(): void {
     this.currentPage = 1;
-    this.clearPageCache();
     this.fetchLeads();
   }
 
@@ -481,12 +498,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   get activeAdvancedFilterCount(): number {
     return computeActiveAdvancedFilterCount(
-      this.backendFilters,
-      this.primaryFilterKeys,
-      this.exactName,
-      this.exactPhone,
-      this.excludeSearchTerm,
-      this.excludeTest
+      this.backendFilters, this.primaryFilterKeys, this.exactName, this.exactPhone, this.excludeSearchTerm, this.excludeTest
     );
   }
 
@@ -563,23 +575,11 @@ export class LeadsComponent implements OnInit, OnDestroy {
     if (!this.selectedModuleKey || this.isExporting) return;
     this.isExporting = true;
     this.cdr.markForCheck();
-
     this.exportSub?.unsubscribe();
     this.exportSub = executeLeadExport(
-      this.leadService,
-      this.buildParams(),
-      this.selectedModuleKey,
-      () => {
-        this.isExporting = false;
-        this.toastService.success('Lead export downloaded successfully.');
-        this.cdr.markForCheck();
-      },
-      (err) => {
-        this.isExporting = false;
-        this.toastService.error('Failed to export leads.');
-        this.cdr.markForCheck();
-        console.error('Export error:', err);
-      }
+      this.leadService, this.buildParams(), this.selectedModuleKey,
+      () => { this.isExporting = false; this.toastService.success('Lead export downloaded successfully.'); this.cdr.markForCheck(); },
+      (err) => { this.isExporting = false; this.toastService.error('Failed to export leads.'); this.cdr.markForCheck(); console.error('Export error:', err); }
     );
   }
 }

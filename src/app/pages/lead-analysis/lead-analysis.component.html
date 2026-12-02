@@ -91,6 +91,11 @@
               <span class="rounded bg-emerald-100 border border-emerald-300 px-2 py-0.5 font-bold text-emerald-800">
                 Matched: {{ analysisData.summary.total_leads }} Leads in {{ analysisData.summary.total_branches }} Branches
               </span>
+              @if (lastResponseMs !== null) {
+                <span class="rounded bg-white/80 border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                  {{ lastResponseMs }} ms
+                </span>
+              }
             }
           </div>
 
@@ -113,6 +118,11 @@
 
         <!-- LOADING SKELETON -->
         @if (isLoading) {
+          @if (isSlowLoading) {
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+              Still waiting on backend aggregation... Larger multi-branch date ranges can take several seconds.
+            </div>
+          }
           <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 animate-pulse">
             @for (item of [1, 2, 3, 4, 5]; track item) {
               <div class="h-24 rounded-xl border border-slate-200 bg-white p-4">

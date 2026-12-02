@@ -163,6 +163,26 @@ export function buildSummaryFromBreakdowns(options: {
 }
 
 /**
+ * Counts distinct phone numbers occurring more than once in a lead batch.
+ */
+export function countDuplicatePhonesInLeads(leads: LeadItem[]): number {
+  const seen = new Map<string, number>();
+  const flaggedDupPhones = new Set<string>();
+  for (const l of leads) {
+    const phone = (l.phone || '').trim();
+    if (!phone) continue;
+    seen.set(phone, (seen.get(phone) || 0) + 1);
+    if ((l.phone_duplicate_count && l.phone_duplicate_count > 1) || l.is_phone_duplicate) {
+      flaggedDupPhones.add(phone);
+    }
+  }
+  for (const [phone, count] of seen.entries()) {
+    if (count > 1) flaggedDupPhones.add(phone);
+  }
+  return flaggedDupPhones.size;
+}
+
+/**
  * Hydrates BranchLeadGroup entries with a list of fetched leads.
  */
 export function hydrateBranchesWithAllLeads(

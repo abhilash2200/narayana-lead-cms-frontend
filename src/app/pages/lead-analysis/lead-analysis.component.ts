@@ -9,7 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription, catchError, forkJoin, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, of, timeout } from 'rxjs';
 
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { TopbarComponent } from '../../components/topbar/topbar.component';
@@ -35,6 +35,7 @@ import {
 import {
   buildSummaryFromBreakdowns,
   computeBranchStatsFromLeads,
+  countDuplicatePhonesInLeads,
   formatBreakdownLabel,
   hydrateBranchesWithAllLeads,
   mapDimensionDisplayItems,
@@ -66,9 +67,12 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   private analysisSub?: Subscription;
   private dimensionSub?: Subscription;
   private hydrateSub?: Subscription;
+  private dupSub?: Subscription;
   private exportSub?: Subscription;
   private readonly branchSubs = new Map<string, Subscription>();
   private scrollTimer?: ReturnType<typeof setTimeout>;
+  private slowTimer?: ReturnType<typeof setTimeout>;
+  private requestStartedAt = 0;
 
   private cachedFilterTerm = '';
   private cachedBranchesRef: BranchLeadGroup[] | null = null;
@@ -79,6 +83,8 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   activeFilterChips: ActiveFilterChip[] = [];
 
   isLoading = false;
+  isSlowLoading = false;
+  lastResponseMs: number | null = null;
   loadError = '';
   analysisData: LeadAnalysisData | null = null;
   branchSearchTerm = '';
@@ -134,10 +140,12 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     this.analysisSub?.unsubscribe();
     this.dimensionSub?.unsubscribe();
     this.hydrateSub?.unsubscribe();
+    this.dupSub?.unsubscribe();
     this.exportSub?.unsubscribe();
     this.branchSubs.forEach((sub) => sub.unsubscribe());
     this.branchSubs.clear();
     if (this.scrollTimer) clearTimeout(this.scrollTimer);
+    if (this.slowTimer) { clearTimeout(this.slowTimer); this.slowTimer = undefined; }
   }
 
   get activeModuleLabel(): string {
@@ -147,63 +155,61 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   runAnalysis(): void {
     this.clearPendingOperations();
     this.isLoading = true;
+    this.isSlowLoading = false;
     this.loadError = '';
+    this.requestStartedAt = performance.now();
+    this.slowTimer = setTimeout(() => {
+      if (this.isLoading) { this.isSlowLoading = true; this.cdr.markForCheck(); }
+    }, 2500);
     this.cdr.markForCheck();
-
-    const dupRequest$ =
-      this.activeQueryParams.phone_mode === 'unique'
-        ? of(null)
-        : this.activeQueryParams.phone_mode === 'duplicates_only'
-          ? of({ useTotal: true as const })
-          : this.leadService
-              .queryLeads({ ...this.activeQueryParams, phone_mode: 'duplicates_only', page: 1, per_page: 1 })
-              .pipe(catchError(() => of(null)));
 
     this.analysisSub = forkJoin({
       branchRes: this.leadService.getBreakdown({ ...this.activeQueryParams, group_by: 'branch', page: 1, per_page: 100 }),
       otpRes: this.leadService.getBreakdown({ ...this.activeQueryParams, group_by: 'otp_validation', page: 1, per_page: 25 }),
       utmRes: this.leadService.getBreakdown({ ...this.activeQueryParams, group_by: 'utm_source', page: 1, per_page: 25 }),
-      dupRes: dupRequest$,
-    }).subscribe({
-      next: ({ branchRes, otpRes, utmRes, dupRes }) => {
-        this.isLoading = false;
-        const totalLeads = branchRes.meta?.total_leads ?? 0;
-        let duplicatePhoneCount = 0;
-        if (dupRes && 'useTotal' in dupRes) {
-          duplicatePhoneCount = totalLeads;
-        } else if (dupRes && 'meta' in dupRes) {
-          duplicatePhoneCount = dupRes.meta?.filtered ?? 0;
-        }
+    })
+      .pipe(timeout(30_000))
+      .subscribe({
+        next: ({ branchRes, otpRes, utmRes }) => {
+          if (this.slowTimer) { clearTimeout(this.slowTimer); this.slowTimer = undefined; }
+          this.isLoading = false;
+          this.isSlowLoading = false;
+          this.lastResponseMs = Math.round(performance.now() - this.requestStartedAt);
+          const totalLeads = branchRes.meta?.total_leads ?? 0;
+          const duplicatePhoneCount =
+            this.activeQueryParams.phone_mode === 'duplicates_only' ? totalLeads : 0;
 
-        const branchItems = branchRes.data || [];
-        this.analysisData = buildSummaryFromBreakdowns({
-          totalLeads,
-          branchItems,
-          totalBranches: branchRes.meta?.total_groups ?? 0,
-          otpItems: otpRes.data || [],
-          utmItems: utmRes.data || [],
-          duplicatePhoneCount,
-        });
+          const branchItems = branchRes.data || [];
+          this.analysisData = buildSummaryFromBreakdowns({
+            totalLeads,
+            branchItems,
+            totalBranches: branchRes.meta?.total_groups ?? 0,
+            otpItems: otpRes.data || [],
+            utmItems: utmRes.data || [],
+            duplicatePhoneCount,
+          });
 
-        this.dimensionChart = {
-          groupBy: 'branch',
-          items: branchItems,
-          displayItems: mapDimensionDisplayItems(branchItems, totalLeads),
-          meta: branchRes.meta || null,
-          isLoading: false,
-          error: '',
-        };
+          this.dimensionChart = {
+            groupBy: 'branch',
+            items: branchItems,
+            displayItems: mapDimensionDisplayItems(branchItems, totalLeads),
+            meta: branchRes.meta || null,
+            isLoading: false,
+            error: '',
+          };
 
-        this.hydrateBranchRecords(totalLeads);
-        this.cdr.markForCheck();
-      },
-      error: (err) => {
-        this.isLoading = false;
-        this.analysisData = null;
-        this.loadError = this.extractApiError(err);
-        this.cdr.markForCheck();
-      },
-    });
+          this.hydrateBranchRecords(totalLeads);
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          if (this.slowTimer) { clearTimeout(this.slowTimer); this.slowTimer = undefined; }
+          this.isLoading = false;
+          this.isSlowLoading = false;
+          this.analysisData = null;
+          this.loadError = this.extractApiError(err);
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private hydrateBranchRecords(totalLeads: number): void {
@@ -212,10 +218,15 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     if (totalLeads <= 100) {
       this.hydrateSub = this.leadService
         .queryLeads({ ...this.activeQueryParams, page: 1, per_page: 100 })
+        .pipe(timeout(30_000))
         .subscribe({
           next: (res) => {
             if (res.success && this.analysisData) {
-              hydrateBranchesWithAllLeads(this.analysisData.branches, res.data || []);
+              const rows = res.data || [];
+              hydrateBranchesWithAllLeads(this.analysisData.branches, rows);
+              if (this.activeQueryParams.phone_mode !== 'unique' && this.activeQueryParams.phone_mode !== 'duplicates_only') {
+                this.analysisData.summary.duplicate_phone_count = countDuplicatePhonesInLeads(rows);
+              }
               this.cdr.markForCheck();
             }
           },
@@ -224,6 +235,17 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
           },
         });
     } else {
+      if (!this.activeQueryParams.phone_mode || this.activeQueryParams.phone_mode === 'all') {
+        this.dupSub = this.leadService
+          .queryLeads({ ...this.activeQueryParams, phone_mode: 'duplicates_only', page: 1, per_page: 1 })
+          .pipe(timeout(30_000), catchError(() => of(null)))
+          .subscribe((res) => {
+            if (res && this.analysisData && 'meta' in res) {
+              this.analysisData.summary.duplicate_phone_count = res.meta?.filtered ?? 0;
+              this.cdr.markForCheck();
+            }
+          });
+      }
       this.loadExpandedBranchesIndividually();
     }
   }
@@ -479,6 +501,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   }
 
   private extractApiError(err: any): string {
+    if (err?.name === 'TimeoutError') return 'Analysis request timed out after 30s. Try narrowing your date range or filters.';
     if (err?.status === 429) return 'Too many requests. Please wait a moment and retry.';
     return err?.error?.error?.message || err?.error?.message || 'Failed to load analysis data from server.';
   }

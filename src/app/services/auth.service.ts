@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { catchError, map, shareReplay } from 'rxjs/operators';
 import { ApiService } from '../core/services/api.service';
 import { API_ENDPOINTS } from '../core/constants/api-endpoints';
 import { ApiResponse } from '../core/models/api-response.model';
@@ -44,6 +44,7 @@ export class AuthService {
    * Reactive signal for current user
    */
   readonly currentUser = signal<AuthUser | null>(this.getUser());
+  private profileCache$?: Observable<AuthUser | null>;
 
   /**
    * User login API
@@ -74,12 +75,15 @@ export class AuthService {
    * Loads safe profile into application state.
    * Call after login and on admin panel reload.
    */
-  loadProfile(): Observable<AuthUser | null> {
+  loadProfile(forceRefresh = false): Observable<AuthUser | null> {
     if (!this.isLoggedIn()) {
       return of(null);
     }
+    if (!forceRefresh && this.profileCache$) {
+      return this.profileCache$;
+    }
 
-    return this.me().pipe(
+    this.profileCache$ = this.me().pipe(
       map((response) => {
         if (response.success && response.data) {
           this.setUser(response.data);
@@ -88,12 +92,15 @@ export class AuthService {
         return null;
       }),
       catchError((error) => {
+        this.profileCache$ = undefined;
         if (error.status === 401) {
           this.clearSession();
         }
         return of(null);
-      })
+      }),
+      shareReplay({ bufferSize: 1, refCount: false })
     );
+    return this.profileCache$;
   }
 
   /**
@@ -180,6 +187,7 @@ export class AuthService {
   }
 
   clearSession(): void {
+    this.profileCache$ = undefined;
     localStorage.removeItem(this.tokenKey);
     sessionStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);

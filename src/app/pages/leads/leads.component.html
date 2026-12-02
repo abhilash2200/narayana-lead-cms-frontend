@@ -36,10 +36,15 @@
         </div>
       </div>
 
-      <!-- LOAD ERROR BANNER -->
+      <!-- LOAD ERROR & SLOW REQUEST BANNER -->
       @if (loadError) {
-      <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
-        {{ loadError }}
+      <div class="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+        <span>{{ loadError }}</span>
+        <button type="button" (click)="fetchLeads()" class="rounded bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-700 cursor-pointer">Retry</button>
+      </div>
+      } @else if (isSlowLoading && isLoadingLeads) {
+      <div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+        Still waiting for server response... Applying a date range or selecting a specific module speeds up queries.
       </div>
       }
 
@@ -79,35 +84,17 @@
               </div>
 
               <!-- RANGE CALENDAR DATE PICKER -->
-              <app-date-range-picker
-                [startDate]="dateFrom"
-                [endDate]="dateTo"
-                (rangeChange)="onDateRangeChange($event)"
-                (startDateChange)="dateFrom = $event"
-                (endDateChange)="dateTo = $event" />
+              <app-date-range-picker [startDate]="dateFrom" [endDate]="dateTo" (rangeChange)="onDateRangeChange($event)" (startDateChange)="dateFrom = $event" (endDateChange)="dateTo = $event" />
 
               <!-- EXCLUDE "TEST" TOGGLE BUTTON -->
               <button type="button" (click)="toggleExcludeTest()"
-                [class.bg-rose-50]="excludeTest"
-                [class.border-rose-300]="excludeTest"
-                [class.text-rose-700]="excludeTest"
-                [class.bg-white]="!excludeTest"
-                [class.border-slate-200]="!excludeTest"
-                [class.text-slate-700]="!excludeTest"
+                [ngClass]="excludeTest ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-slate-200 text-slate-700'"
                 class="inline-flex h-8.5 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold shadow-2xs transition hover:bg-slate-50 cursor-pointer"
                 title="Toggle to include or exclude test/dummy leads">
-                <svg class="h-3.5 w-3.5 text-slate-400" [class.text-rose-600]="excludeTest" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                </svg>
+                <svg class="h-3.5 w-3.5 text-slate-400" [class.text-rose-600]="excludeTest" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
                 <span>Exclude "Test"</span>
                 @if (testLeadsCount > 0 || excludeTest) {
-                  <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
-                    [class.bg-rose-100]="excludeTest"
-                    [class.text-rose-800]="excludeTest"
-                    [class.bg-slate-100]="!excludeTest"
-                    [class.text-slate-600]="!excludeTest">
-                    {{ testLeadsCount }}
-                  </span>
+                  <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold" [ngClass]="excludeTest ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'">{{ testLeadsCount }}</span>
                 }
               </button>
 
@@ -565,6 +552,11 @@
             Showing <span class="font-bold text-slate-800">{{ (currentPage - 1) * perPage + 1 }}</span>
             to <span class="font-bold text-slate-800">{{ (currentPage - 1) * perPage + leads.length }}</span>
             of <span class="font-bold text-slate-800">{{ meta.filtered || meta.total }}</span> leads
+            @if (lastResponseMs !== null) {
+              <span class="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                {{ lastResponseMs === 0 ? 'Cached (0ms)' : lastResponseMs + ' ms' }}
+              </span>
+            }
           </p>
 
           <div class="flex items-center gap-1">

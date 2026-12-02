@@ -131,7 +131,7 @@ describe('LeadAnalysisComponent', () => {
     expect(component.analysisData?.summary.total_leads).toBe(8);
     expect(component.analysisData?.summary.total_branches).toBe(3);
     expect(component.analysisData?.summary.otp_validation_rate).toBe(87.5);
-    expect(component.analysisData?.summary.duplicate_phone_count).toBe(2);
+    expect(component.analysisData?.summary.duplicate_phone_count).toBe(1);
     expect(component.analysisData?.summary.top_utm_source).toBe('google');
     expect(component.analysisData?.branches[2].branch_name).toBe('Not Specified');
   });
