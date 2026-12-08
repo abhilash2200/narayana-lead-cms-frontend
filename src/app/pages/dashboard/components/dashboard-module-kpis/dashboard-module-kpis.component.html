@@ -1,0 +1,53 @@
+<section class="space-y-2.5">
+  <!-- COMPACT HEADER WITH ALL-MODULES TOTAL SUMMARY -->
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Module Today's Leads KPI</h2>
+      <p class="text-[11px] text-slate-400">All {{ modules.length }} modules shown — click any card to filter UTM &amp; weekly trend</p>
+    </div>
+
+    <button type="button" (click)="moduleSelected.emit('all')"
+      [ngClass]="selectedModuleKey === 'all' ? 'border-[#137cbc] bg-[#eef7fc] text-[#137cbc] ring-1 ring-[#137cbc]/25' : 'border-slate-200 bg-white text-slate-700 hover:border-[#82c5ea]'"
+      class="inline-flex items-center gap-2.5 rounded-xl border px-3 py-1.5 shadow-2xs transition cursor-pointer">
+      <span class="text-[11px] font-bold uppercase tracking-wider">All {{ modules.length }} Modules:</span>
+      <span class="text-sm font-black text-slate-900">{{ totalTodayLeads }} today</span>
+      <span class="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700">
+        {{ totalDeltaPercent }}
+      </span>
+      <span class="text-[11px] font-semibold text-[#0f659a]">{{ totalVerifiedRate }}% valid</span>
+    </button>
+  </div>
+
+  <!-- ALL 16+ MODULES IN ONE ULTRA-COMPACT 8-PER-ROW GRID -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1.5">
+    @for (mod of modules; track mod.key) {
+      <button type="button" (click)="moduleSelected.emit(mod.key)"
+        [ngClass]="selectedModuleKey === mod.key ? 'border-[#137cbc] bg-[#eef7fc]/85 ring-1 ring-[#137cbc]/30' : 'border-slate-200/90 bg-white hover:border-[#82c5ea] hover:bg-slate-50/70'"
+        [title]="mod.label + ' (' + mod.domain + ') — ' + mod.todayLeads + ' leads today, Top: ' + mod.topSource"
+        class="text-left rounded-lg border px-2 py-1.5 shadow-2xs transition cursor-pointer flex flex-col justify-between min-w-0">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10.5px] font-bold text-slate-800 truncate leading-tight"
+            [class.text-[#137cbc]]="selectedModuleKey === mod.key">
+            {{ mod.label }}
+          </span>
+          <span
+            [ngClass]="mod.isPositive ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50'"
+            class="shrink-0 rounded px-1 py-0.2 text-[8.5px] font-bold leading-none">
+            {{ mod.deltaPercent }}
+          </span>
+        </div>
+
+        <div class="mt-1 flex items-baseline justify-between gap-1">
+          <span class="text-base font-black text-slate-900 leading-none">{{ mod.todayLeads }}</span>
+          <span class="text-[9.5px] font-semibold text-[#0f659a]">{{ getModuleVerifiedRate(mod) }}%</span>
+        </div>
+
+        <div class="mt-1 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full rounded-full bg-[#137cbc] transition-all duration-300"
+            [style.width.%]="getModuleTodayShare(mod)">
+          </div>
+        </div>
+      </button>
+    }
+  </div>
+</section>

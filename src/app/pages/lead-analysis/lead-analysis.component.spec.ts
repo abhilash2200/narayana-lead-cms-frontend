@@ -39,6 +39,21 @@ describe('LeadAnalysisComponent', () => {
   });
 
   function mockBreakdownsAndLeads() {
+    vi.spyOn(leadService, 'getModules').mockReturnValue(
+      of({
+        success: true,
+        message: 'OK',
+        data: [
+          { key: 'wbnarayanaschools', label: 'WB Narayana Schools', match: 'domain', value: 'wbnarayanaschools.in' },
+        ],
+      })
+    );
+    vi.spyOn(leadService, 'getFilterOptions').mockReturnValue(
+      of({
+        success: true,
+        data: { cities: ['Kolkata'], branches: ['Salt Lake', 'Howrah'] },
+      })
+    );
     vi.spyOn(leadService, 'getBreakdown').mockImplementation((params) => {
       const groupBy: LeadBreakdownGroup = params.group_by;
       if (groupBy === 'branch') {
@@ -46,11 +61,26 @@ describe('LeadAnalysisComponent', () => {
           success: true,
           message: 'OK',
           data: [
-            { value: 'Salt Lake', lead_count: 5 },
-            { value: 'Howrah', lead_count: 2 },
-            { value: null, lead_count: 1 },
+            { value: 'Salt Lake', lead_count: 5, share_percent: 62.5, avg_leads_per_day: 5 },
+            { value: 'Howrah', lead_count: 2, share_percent: 25, avg_leads_per_day: 2 },
+            { value: null, lead_count: 1, share_percent: 12.5, avg_leads_per_day: 1 },
           ],
-          meta: { group_by: 'branch', page: 1, per_page: 100, total_groups: 3, total_leads: 8, total_pages: 1 },
+          meta: {
+            group_by: 'branch',
+            page: 1,
+            per_page: 100,
+            total_groups: 3,
+            total_leads: 8,
+            total_pages: 1,
+            calendar_days: 1,
+            active_days: 1,
+            avg_leads_per_day: 8,
+            avg_leads_per_active_day: 8,
+            verified_count: 7,
+            verified_rate: 87.5,
+            pending_count: 1,
+            duplicate_count: 1,
+          },
         });
       }
       if (groupBy === 'otp_validation') {
@@ -169,6 +199,42 @@ describe('LeadAnalysisComponent', () => {
     expect(navSpy).toHaveBeenCalledWith(
       ['/leads/analysis'],
       expect.objectContaining({ queryParams: expect.objectContaining({ date_from: expect.any(String) }) })
+    );
+  });
+
+  it('should apply inline module, date preset, and remove filter chips via router queryParams', () => {
+    mockBreakdownsAndLeads();
+    const navSpy = vi.spyOn(router, 'navigate');
+    queryParams$.next({ date_from: '2026-12-01', date_to: '2026-12-01', city: 'Kolkata' });
+    fixture.detectChanges();
+
+    expect(component.availableModules.length).toBe(1);
+
+    component.onModuleFormChange('wbnarayanaschools');
+    expect(navSpy).toHaveBeenCalledWith(
+      ['/leads/analysis'],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ module: 'wbnarayanaschools', city: 'Kolkata' }),
+        replaceUrl: true,
+      })
+    );
+
+    component.removeFilterChip('city');
+    expect(navSpy).toHaveBeenLastCalledWith(
+      ['/leads/analysis'],
+      expect.objectContaining({
+        queryParams: expect.not.objectContaining({ city: 'Kolkata' }),
+        replaceUrl: true,
+      })
+    );
+
+    component.applyDatePreset('7d');
+    expect(navSpy).toHaveBeenLastCalledWith(
+      ['/leads/analysis'],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ date_from: expect.any(String), date_to: expect.any(String) }),
+        replaceUrl: true,
+      })
     );
   });
 });

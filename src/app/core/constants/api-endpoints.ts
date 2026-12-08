@@ -43,6 +43,7 @@ export const API_ENDPOINTS = {
     BASE: '/leads',
     QUERY: '/leads/query',
     BREAKDOWN: '/leads/breakdown',
+    DASHBOARD: '/leads/dashboard',
     MODULES: '/leads/modules',
     FILTER_OPTIONS: '/leads/filter-options',
     EXPORT: '/leads/export',

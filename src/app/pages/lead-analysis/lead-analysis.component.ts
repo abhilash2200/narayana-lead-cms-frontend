@@ -13,12 +13,18 @@ import { Subscription, catchError, forkJoin, of, timeout } from 'rxjs';
 
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { TopbarComponent } from '../../components/topbar/topbar.component';
+import {
+  DateRange,
+  DateRangePickerComponent,
+} from '../../components/date-range-picker/date-range-picker.component';
 import { LeadDetailDrawerComponent } from '../leads/components/lead-detail-drawer/lead-detail-drawer.component';
 import { ToastService } from '../../core/services/toast.service';
 import {
   GlobalLeadQueryParams,
   LeadBreakdownGroup,
+  LeadFilterOptions,
   LeadItem,
+  LeadModule,
   LeadQueryParams,
   LeadService,
 } from '../../services/lead.service';
@@ -35,7 +41,6 @@ import {
 import {
   buildSummaryFromBreakdowns,
   computeBranchStatsFromLeads,
-  countDuplicatePhonesInLeads,
   formatBreakdownLabel,
   hydrateBranchesWithAllLeads,
   mapDimensionDisplayItems,
@@ -52,6 +57,7 @@ import { exportLeadsToCsv } from './utils/lead-analysis-export.util';
     FormsModule,
     SidebarComponent,
     TopbarComponent,
+    DateRangePickerComponent,
     LeadDetailDrawerComponent,
   ],
   templateUrl: './lead-analysis.component.html',
@@ -64,10 +70,11 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   protected readonly cdr = inject(ChangeDetectorRef);
 
   private routeSub?: Subscription;
+  private modulesSub?: Subscription;
+  private filterOptionsSub?: Subscription;
   private analysisSub?: Subscription;
   private dimensionSub?: Subscription;
   private hydrateSub?: Subscription;
-  private dupSub?: Subscription;
   private exportSub?: Subscription;
   private readonly branchSubs = new Map<string, Subscription>();
   private scrollTimer?: ReturnType<typeof setTimeout>;
@@ -81,6 +88,55 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   hasDataFilters = false;
   activeQueryParams: GlobalLeadQueryParams = {};
   activeFilterChips: ActiveFilterChip[] = [];
+
+  availableModules: LeadModule[] = [];
+  filterOptions: LeadFilterOptions = {};
+  showMoreFilters = false;
+  filterForm: {
+    module: string;
+    date_from: string;
+    date_to: string;
+    search: string;
+    exclude_search: string;
+    exclude_test: string;
+    name: string;
+    phone: string;
+    otp_validation: string;
+    phone_mode: string;
+    name_mode: string;
+    city: string;
+    branch: string;
+    board: string;
+    class: string;
+    class_category: string;
+    reservation_type: string;
+    redirect_from: string;
+    utm_source: string;
+    utm_medium: string;
+    utm_campaign: string;
+  } = {
+    module: '',
+    date_from: '',
+    date_to: '',
+    search: '',
+    exclude_search: '',
+    exclude_test: '',
+    name: '',
+    phone: '',
+    otp_validation: '',
+    phone_mode: '',
+    name_mode: '',
+    city: '',
+    branch: '',
+    board: '',
+    class: '',
+    class_category: '',
+    reservation_type: '',
+    redirect_from: '',
+    utm_source: '',
+    utm_medium: '',
+    utm_campaign: '',
+  };
 
   isLoading = false;
   isSlowLoading = false;
@@ -100,6 +156,7 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     { key: 'board', label: 'Board' },
     { key: 'utm_source', label: 'UTM Source' },
     { key: 'otp_validation', label: 'OTP Status' },
+    { key: 'day', label: 'Day-wise' },
   ];
 
   dimensionChart: DimensionChartState = {
@@ -112,11 +169,14 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   };
 
   ngOnInit(): void {
+    this.loadModules();
     this.routeSub = this.route.queryParams.subscribe((rawParams) => {
       const parsed = parseAnalysisQueryParams(rawParams);
       this.activeQueryParams = parsed.params;
       this.activeFilterChips = parsed.chips;
       this.hasDataFilters = parsed.hasDataFilters;
+      this.syncFormFromParams(parsed.params);
+      this.loadFilterOptionsForModule(this.filterForm.module);
 
       if (!this.hasDataFilters) {
         this.clearPendingOperations();
@@ -133,6 +193,8 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
+    this.modulesSub?.unsubscribe();
+    this.filterOptionsSub?.unsubscribe();
     this.clearPendingOperations();
   }
 
@@ -140,7 +202,6 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     this.analysisSub?.unsubscribe();
     this.dimensionSub?.unsubscribe();
     this.hydrateSub?.unsubscribe();
-    this.dupSub?.unsubscribe();
     this.exportSub?.unsubscribe();
     this.branchSubs.forEach((sub) => sub.unsubscribe());
     this.branchSubs.clear();
@@ -149,7 +210,230 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   }
 
   get activeModuleLabel(): string {
-    return this.activeQueryParams.module || 'All Modules';
+    const modKey = this.activeQueryParams.module;
+    if (!modKey) return 'All Modules';
+    return this.availableModules.find((m) => m.key === modKey)?.label || modKey;
+  }
+
+  get filterCityOptions(): string[] {
+    return this.filterOptions.cities || this.filterOptions.city || [];
+  }
+
+  get filterBranchOptions(): string[] {
+    return this.filterOptions.branches || this.filterOptions.branch || [];
+  }
+
+  get filterBoardOptions(): string[] {
+    return this.filterOptions.boards || this.filterOptions.board || [];
+  }
+
+  get filterClassOptions(): string[] {
+    return this.filterOptions.classes || this.filterOptions.class || [];
+  }
+
+  get filterUtmSourceOptions(): string[] {
+    return this.filterOptions.utm_sources || this.filterOptions.utm_source || [];
+  }
+
+  get filterUtmMediumOptions(): string[] {
+    return this.filterOptions.utm_mediums || this.filterOptions.utm_medium || [];
+  }
+
+  get filterUtmCampaignOptions(): string[] {
+    return this.filterOptions.utm_campaigns || this.filterOptions.utm_campaign || [];
+  }
+
+  get activeAdvancedFilterCount(): number {
+    return [
+      this.filterForm.otp_validation,
+      this.filterForm.city,
+      this.filterForm.branch,
+      this.filterForm.board,
+      this.filterForm.class,
+      this.filterForm.class_category,
+      this.filterForm.reservation_type,
+      this.filterForm.redirect_from,
+      this.filterForm.utm_source,
+      this.filterForm.utm_medium,
+      this.filterForm.utm_campaign,
+      this.filterForm.name,
+      this.filterForm.phone,
+      this.filterForm.exclude_search,
+    ].filter((v) => (v || '').trim().length > 0).length;
+  }
+
+  get isExcludeTestActive(): boolean {
+    return this.filterForm.exclude_test === 'true';
+  }
+
+  toggleExcludeTest(): void {
+    this.filterForm.exclude_test = this.isExcludeTestActive ? '' : 'true';
+    this.applyFilters();
+  }
+
+  clearAdvancedFilters(): void {
+    this.filterForm.otp_validation = '';
+    this.filterForm.city = '';
+    this.filterForm.branch = '';
+    this.filterForm.board = '';
+    this.filterForm.class = '';
+    this.filterForm.class_category = '';
+    this.filterForm.reservation_type = '';
+    this.filterForm.redirect_from = '';
+    this.filterForm.utm_source = '';
+    this.filterForm.utm_medium = '';
+    this.filterForm.utm_campaign = '';
+    this.filterForm.name = '';
+    this.filterForm.phone = '';
+    this.filterForm.exclude_search = '';
+    this.applyFilters();
+  }
+
+  onDateRangeChange(range: DateRange): void {
+    this.filterForm.date_from = range.startDate;
+    this.filterForm.date_to = range.endDate;
+    this.applyFilters();
+  }
+
+  onModuleFormChange(moduleKey: string): void {
+    this.filterForm.module = moduleKey;
+    this.loadFilterOptionsForModule(moduleKey);
+    if (this.hasDataFilters) {
+      this.applyFilters();
+    }
+  }
+
+  applyDatePreset(preset: 'today' | 'yesterday' | '7d' | '30d' | 'this_month'): void {
+    const now = new Date();
+    const toDate = new Date(now);
+    const fromDate = new Date(now);
+
+    if (preset === 'yesterday') {
+      fromDate.setDate(now.getDate() - 1);
+      toDate.setDate(now.getDate() - 1);
+    } else if (preset === '7d') {
+      fromDate.setDate(now.getDate() - 6);
+    } else if (preset === '30d') {
+      fromDate.setDate(now.getDate() - 29);
+    } else if (preset === 'this_month') {
+      fromDate.setDate(1);
+    }
+
+    this.filterForm.date_from = this.formatDateIso(fromDate);
+    this.filterForm.date_to = this.formatDateIso(toDate);
+    this.applyFilters();
+  }
+
+  applyFilters(): void {
+    const queryParams: Record<string, string> = {};
+    const entries = Object.entries(this.filterForm) as [string, string][];
+    for (const [key, val] of entries) {
+      const trimmed = (val || '').trim();
+      if (trimmed.length > 0 && !(key === 'module' && trimmed === 'all')) {
+        queryParams[key] = trimmed;
+      }
+    }
+
+    this.router.navigate(['/leads/analysis'], {
+      queryParams,
+      replaceUrl: true,
+    });
+  }
+
+  removeFilterChip(key: string): void {
+    if (key in this.filterForm) {
+      (this.filterForm as Record<string, string>)[key] = '';
+      this.applyFilters();
+    }
+  }
+
+  resetFilters(): void {
+    this.showMoreFilters = false;
+    this.filterOptions = {};
+    this.filterForm = {
+      module: '',
+      date_from: '',
+      date_to: '',
+      search: '',
+      exclude_search: '',
+      exclude_test: '',
+      name: '',
+      phone: '',
+      otp_validation: '',
+      phone_mode: '',
+      name_mode: '',
+      city: '',
+      branch: '',
+      board: '',
+      class: '',
+      class_category: '',
+      reservation_type: '',
+      redirect_from: '',
+      utm_source: '',
+      utm_medium: '',
+      utm_campaign: '',
+    };
+    this.applyFilters();
+  }
+
+  private loadModules(): void {
+    this.modulesSub = this.leadService
+      .getModules()
+      .pipe(catchError(() => of(null)))
+      .subscribe((res) => {
+        if (res?.data) {
+          this.availableModules = res.data;
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  private loadFilterOptionsForModule(moduleKey: string): void {
+    this.filterOptionsSub?.unsubscribe();
+    if (!moduleKey || moduleKey === 'all') {
+      this.filterOptions = {};
+      return;
+    }
+    this.filterOptionsSub = this.leadService
+      .getFilterOptions(moduleKey)
+      .pipe(catchError(() => of(null)))
+      .subscribe((res) => {
+        this.filterOptions = res?.data ?? {};
+        this.cdr.markForCheck();
+      });
+  }
+
+  private syncFormFromParams(params: GlobalLeadQueryParams): void {
+    this.filterForm = {
+      module: params.module || '',
+      date_from: params.date_from || '',
+      date_to: params.date_to || '',
+      search: params.search || '',
+      exclude_search: params.exclude_search || '',
+      exclude_test: params.exclude_test ? String(params.exclude_test) : '',
+      name: params.name || '',
+      phone: params.phone || '',
+      otp_validation: params.otp_validation || '',
+      phone_mode: params.phone_mode || '',
+      name_mode: params.name_mode || '',
+      city: params.city || '',
+      branch: params.branch || '',
+      board: params.board || '',
+      class: params.class || '',
+      class_category: params.class_category || '',
+      reservation_type: params.reservation_type || '',
+      redirect_from: params.redirect_from || '',
+      utm_source: params.utm_source || '',
+      utm_medium: params.utm_medium || '',
+      utm_campaign: params.utm_campaign || '',
+    };
+  }
+
+  private formatDateIso(d: Date): string {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
 
   runAnalysis(): void {
@@ -165,34 +449,30 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
 
     this.analysisSub = forkJoin({
       branchRes: this.leadService.getBreakdown({ ...this.activeQueryParams, group_by: 'branch', page: 1, per_page: 100 }),
-      otpRes: this.leadService.getBreakdown({ ...this.activeQueryParams, group_by: 'otp_validation', page: 1, per_page: 25 }),
       utmRes: this.leadService.getBreakdown({ ...this.activeQueryParams, group_by: 'utm_source', page: 1, per_page: 25 }),
     })
       .pipe(timeout(30_000))
       .subscribe({
-        next: ({ branchRes, otpRes, utmRes }) => {
+        next: ({ branchRes, utmRes }) => {
           if (this.slowTimer) { clearTimeout(this.slowTimer); this.slowTimer = undefined; }
           this.isLoading = false;
           this.isSlowLoading = false;
           this.lastResponseMs = Math.round(performance.now() - this.requestStartedAt);
           const totalLeads = branchRes.meta?.total_leads ?? 0;
-          const duplicatePhoneCount =
-            this.activeQueryParams.phone_mode === 'duplicates_only' ? totalLeads : 0;
 
           const branchItems = branchRes.data || [];
           this.analysisData = buildSummaryFromBreakdowns({
             totalLeads,
             branchItems,
             totalBranches: branchRes.meta?.total_groups ?? 0,
-            otpItems: otpRes.data || [],
             utmItems: utmRes.data || [],
-            duplicatePhoneCount,
+            meta: branchRes.meta,
           });
 
           this.dimensionChart = {
             groupBy: 'branch',
             items: branchItems,
-            displayItems: mapDimensionDisplayItems(branchItems, totalLeads),
+            displayItems: mapDimensionDisplayItems(branchItems),
             meta: branchRes.meta || null,
             isLoading: false,
             error: '',
@@ -224,9 +504,6 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
             if (res.success && this.analysisData) {
               const rows = res.data || [];
               hydrateBranchesWithAllLeads(this.analysisData.branches, rows);
-              if (this.activeQueryParams.phone_mode !== 'unique' && this.activeQueryParams.phone_mode !== 'duplicates_only') {
-                this.analysisData.summary.duplicate_phone_count = countDuplicatePhonesInLeads(rows);
-              }
               this.cdr.markForCheck();
             }
           },
@@ -235,17 +512,6 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
           },
         });
     } else {
-      if (!this.activeQueryParams.phone_mode || this.activeQueryParams.phone_mode === 'all') {
-        this.dupSub = this.leadService
-          .queryLeads({ ...this.activeQueryParams, phone_mode: 'duplicates_only', page: 1, per_page: 1 })
-          .pipe(timeout(30_000), catchError(() => of(null)))
-          .subscribe((res) => {
-            if (res && this.analysisData && 'meta' in res) {
-              this.analysisData.summary.duplicate_phone_count = res.meta?.filtered ?? 0;
-              this.cdr.markForCheck();
-            }
-          });
-      }
       this.loadExpandedBranchesIndividually();
     }
   }
@@ -305,11 +571,10 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (res) => {
           const items = res.data || [];
-          const total = res.meta?.total_leads ?? this.analysisData?.summary.total_leads ?? 0;
           this.dimensionChart = {
             groupBy,
             items,
-            displayItems: mapDimensionDisplayItems(items, total),
+            displayItems: mapDimensionDisplayItems(items),
             meta: res.meta || null,
             isLoading: false,
             error: '',

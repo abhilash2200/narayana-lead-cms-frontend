@@ -15,6 +15,12 @@ export interface LeadAnalysisSummary {
   duplicate_phone_count: number;
   top_utm_source: string;
   top_utm_source_count: number;
+  calendar_days: number;
+  active_days: number;
+  avg_leads_per_day: number;
+  avg_leads_per_active_day: number;
+  avg_verified_per_day: number;
+  avg_duplicates_per_day: number;
 }
 
 export interface BranchSourceStat {
@@ -57,6 +63,7 @@ export interface DimensionDisplayItem {
   label: string;
   leadCount: number;
   sharePercent: number;
+  avgLeadsPerDay: number;
 }
 
 export interface DimensionChartState {

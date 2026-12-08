@@ -1,6 +1,7 @@
 import {
   GlobalLeadQueryParams,
   LeadBreakdownItem,
+  LeadBreakdownMeta,
   LeadItem,
 } from '../../../services/lead.service';
 import { isOtpVerified } from '../../leads/utils/lead-filters.util';
@@ -16,6 +17,7 @@ const SUPPORTED_FILTER_KEYS: (keyof GlobalLeadQueryParams)[] = [
   'module',
   'search',
   'exclude_search',
+  'exclude_test',
   'name',
   'phone',
   'phone_mode',
@@ -39,6 +41,7 @@ const CHIP_LABEL_MAP: Record<string, string> = {
   module: 'Module',
   search: 'Search',
   exclude_search: 'Exclude',
+  exclude_test: 'Exclude Test',
   name: 'Exact Name',
   phone: 'Exact Phone',
   phone_mode: 'Phone Mode',
@@ -101,32 +104,16 @@ export function buildSummaryFromBreakdowns(options: {
   totalLeads: number;
   branchItems: LeadBreakdownItem[];
   totalBranches: number;
-  otpItems: LeadBreakdownItem[];
   utmItems: LeadBreakdownItem[];
-  duplicatePhoneCount: number;
+  meta?: LeadBreakdownMeta | null;
 }): LeadAnalysisData {
   const {
     totalLeads,
     branchItems,
     totalBranches,
-    otpItems,
     utmItems,
-    duplicatePhoneCount,
+    meta,
   } = options;
-
-  let validOtp = 0;
-  let invalidOtp = 0;
-  for (const item of otpItems) {
-    const val = (item.value || '').toUpperCase();
-    if (val === 'VALID' || val === '1' || val === 'TRUE') {
-      validOtp += item.lead_count;
-    } else {
-      invalidOtp += item.lead_count;
-    }
-  }
-
-  const otpRate =
-    totalLeads > 0 ? Number(((validOtp / totalLeads) * 100).toFixed(1)) : 0;
 
   const topUtm = utmItems[0];
   const topSource = topUtm ? formatBreakdownLabel(topUtm.value) : '—';
@@ -135,22 +122,28 @@ export function buildSummaryFromBreakdowns(options: {
   const summary: LeadAnalysisSummary = {
     total_leads: totalLeads,
     total_branches: totalBranches,
-    valid_otp_count: validOtp,
-    invalid_otp_count: invalidOtp,
-    otp_validation_rate: otpRate,
-    duplicate_phone_count: duplicatePhoneCount,
+    valid_otp_count: meta?.verified_count ?? 0,
+    invalid_otp_count: meta?.pending_count ?? 0,
+    otp_validation_rate: meta?.verified_rate ?? 0,
+    duplicate_phone_count: meta?.duplicate_count ?? 0,
     top_utm_source: topSource,
     top_utm_source_count: topSourceCount,
+    calendar_days: meta?.calendar_days ?? 0,
+    active_days: meta?.active_days ?? 0,
+    avg_leads_per_day: meta?.avg_leads_per_day ?? 0,
+    avg_leads_per_active_day: meta?.avg_leads_per_active_day ?? 0,
+    avg_verified_per_day: meta?.avg_verified_per_day ?? 0,
+    avg_duplicates_per_day: meta?.avg_duplicates_per_day ?? 0,
   };
 
   const branches: BranchLeadGroup[] = branchItems.map((item, idx) => ({
     raw_value: item.value,
     branch_name: formatBreakdownLabel(item.value),
     total_leads: item.lead_count,
-    percentage_of_total:
-      totalLeads > 0
-        ? Number(((item.lead_count / totalLeads) * 100).toFixed(1))
-        : 0,
+    percentage_of_total: item.share_percent ?? 0,
+    valid_otp_count: item.verified_count ?? 0,
+    invalid_otp_count: item.pending_count ?? 0,
+    duplicate_count: item.duplicate_count ?? 0,
     leads: [],
     isExpanded: idx < 2,
     isLoaded: false,
@@ -160,26 +153,6 @@ export function buildSummaryFromBreakdowns(options: {
   }));
 
   return { summary, branches, utmBreakdown: utmItems };
-}
-
-/**
- * Counts distinct phone numbers occurring more than once in a lead batch.
- */
-export function countDuplicatePhonesInLeads(leads: LeadItem[]): number {
-  const seen = new Map<string, number>();
-  const flaggedDupPhones = new Set<string>();
-  for (const l of leads) {
-    const phone = (l.phone || '').trim();
-    if (!phone) continue;
-    seen.set(phone, (seen.get(phone) || 0) + 1);
-    if ((l.phone_duplicate_count && l.phone_duplicate_count > 1) || l.is_phone_duplicate) {
-      flaggedDupPhones.add(phone);
-    }
-  }
-  for (const [phone, count] of seen.entries()) {
-    if (count > 1) flaggedDupPhones.add(phone);
-  }
-  return flaggedDupPhones.size;
 }
 
 /**
@@ -211,15 +184,14 @@ export function hydrateBranchesWithAllLeads(
  * Maps breakdown items once into display-ready objects with precomputed percentages.
  */
 export function mapDimensionDisplayItems(
-  items: LeadBreakdownItem[],
-  totalLeads: number
+  items: LeadBreakdownItem[]
 ): DimensionDisplayItem[] {
   return items.map((item) => ({
     rawValue: item.value,
     label: formatBreakdownLabel(item.value),
     leadCount: item.lead_count,
-    sharePercent:
-      totalLeads > 0 ? Number(((item.lead_count / totalLeads) * 100).toFixed(1)) : 0,
+    sharePercent: item.share_percent ?? 0,
+    avgLeadsPerDay: item.avg_leads_per_day ?? 0,
   }));
 }
 

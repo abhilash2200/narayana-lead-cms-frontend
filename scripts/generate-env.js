@@ -58,6 +58,7 @@ function getEnv(key, defaultValue = '') {
 }
 
 const apiBaseUrl = getEnv('API_BASE_URL', '/api/v1/backend');
+const localApiBaseUrl = getEnv('LOCAL_API_BASE_URL', apiBaseUrl);
 const tokenStorageKey = getEnv('TOKEN_STORAGE_KEY', 'auth_token');
 const publicWebBaseUrl = getEnv('PUBLIC_WEB_BASE_URL', 'https://wb-next-narayana-alpha.vercel.app');
 const previewBaseUrl = getEnv('PREVIEW_BASE_URL', 'https://wb-next-narayana-alpha.vercel.app');
@@ -88,7 +89,7 @@ const devEnvContent = `${bannerNotice}
 
 export const environment = {
   production: false,
-  apiBaseUrl: '${apiBaseUrl}',
+  apiBaseUrl: '${localApiBaseUrl}',
   tokenStorageKey: '${tokenStorageKey}',
   publicWebBaseUrl: '${publicWebBaseUrl}',
   previewBaseUrl: '${previewBaseUrl}',
@@ -102,7 +103,8 @@ fs.writeFileSync(path.join(environmentsDir, 'environment.development.ts'), devEn
 
 console.log('✓ Successfully synchronized Angular environments from src/environments/.env:');
 console.log(`  - Source: ${envFileToRead || 'defaults'}`);
-console.log(`  - API_BASE_URL: ${apiBaseUrl}`);
+console.log(`  - API_BASE_URL (prod): ${apiBaseUrl}`);
+console.log(`  - LOCAL_API_BASE_URL (dev): ${localApiBaseUrl}`);
 console.log(`  - TOKEN_STORAGE_KEY: ${tokenStorageKey}`);
 console.log(`  - PUBLIC_WEB_BASE_URL: ${publicWebBaseUrl}`);
 console.log(`  - PREVIEW_BASE_URL: ${previewBaseUrl}`);

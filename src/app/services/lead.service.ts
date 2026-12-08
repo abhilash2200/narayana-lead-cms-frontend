@@ -77,11 +77,26 @@ export type LeadBreakdownGroup =
   | 'redirect_from'
   | 'utm_source'
   | 'utm_medium'
-  | 'utm_campaign';
+  | 'utm_campaign'
+  | 'day'
+  | 'day_of_week'
+  | 'hour';
 
 export interface LeadBreakdownItem {
   value: string | null;
   lead_count: number;
+  share_percent?: number;
+  avg_leads_per_day?: number;
+  avg_leads_per_active_day?: number;
+  verified_count?: number;
+  verified_rate?: number;
+  avg_verified_per_day?: number;
+  pending_count?: number;
+  pending_rate?: number;
+  avg_pending_per_day?: number;
+  unique_phone_count?: number;
+  duplicate_count?: number;
+  duplicate_rate?: number;
 }
 
 export interface LeadBreakdownMeta {
@@ -91,6 +106,23 @@ export interface LeadBreakdownMeta {
   total_groups: number;
   total_leads: number;
   total_pages: number;
+  date_from?: string | null;
+  date_to?: string | null;
+  calendar_days?: number;
+  active_days?: number;
+  avg_leads_per_day?: number;
+  avg_leads_per_active_day?: number;
+  avg_leads_per_group?: number;
+  verified_count?: number;
+  verified_rate?: number;
+  avg_verified_per_day?: number;
+  pending_count?: number;
+  pending_rate?: number;
+  avg_pending_per_day?: number;
+  unique_phone_count?: number;
+  duplicate_count?: number;
+  duplicate_rate?: number;
+  avg_duplicates_per_day?: number;
   request_id?: string;
 }
 
@@ -107,6 +139,7 @@ export interface GlobalLeadQueryParams {
   per_page?: number;
   search?: string;
   exclude_search?: string;
+  exclude_test?: boolean;
   name?: string;
   phone?: string;
   phone_mode?: 'all' | 'unique' | 'duplicates_only';
@@ -141,6 +174,112 @@ export interface GlobalLeadQueryParams {
 
 export interface LeadBreakdownParams extends GlobalLeadQueryParams {
   group_by: LeadBreakdownGroup;
+}
+
+export interface LeadDashboardSourceItem {
+  source: string;
+  lead_count: number;
+  share_percent: number;
+  verified_count: number;
+  verified_rate: number;
+}
+
+export interface LeadDashboardDayItem {
+  date: string;
+  day_label: string;
+  day_short: string;
+  day_name: string;
+  is_today: boolean;
+  total_leads: number;
+  verified_count: number;
+  verified_rate: number;
+  pending_count: number;
+  pending_rate: number;
+  unique_phone_count: number;
+  duplicate_count: number;
+  duplicate_rate: number;
+}
+
+export interface LeadDashboardToday {
+  total_leads: number;
+  verified_count: number;
+  verified_rate: number;
+  pending_count: number;
+  pending_rate: number;
+  unique_phone_count: number;
+  duplicate_count: number;
+  duplicate_rate: number;
+  test_count: number;
+  test_rate: number;
+  yesterday_leads: number;
+  vs_yesterday_diff: number;
+  vs_yesterday_percent: string;
+  is_positive_trend: boolean;
+}
+
+export interface LeadDashboardBestDay {
+  date: string;
+  day_name: string;
+  total_leads: number;
+}
+
+export interface LeadDashboardWeekly {
+  date_from: string;
+  date_to: string;
+  days_count: number;
+  total_leads: number;
+  avg_leads_per_day: number;
+  active_days: number;
+  verified_count: number;
+  verified_rate: number;
+  pending_count: number;
+  pending_rate: number;
+  unique_phone_count: number;
+  duplicate_count: number;
+  duplicate_rate: number;
+  best_source: LeadDashboardSourceItem | null;
+  best_day: LeadDashboardBestDay | null;
+  days: LeadDashboardDayItem[];
+}
+
+export interface LeadDashboardModuleItem {
+  key: string;
+  label: string;
+  match: string;
+  value: string;
+  today: LeadDashboardToday;
+  best_source: LeadDashboardSourceItem | null;
+  weekly: LeadDashboardWeekly;
+}
+
+export interface LeadDashboardData {
+  date: string;
+  yesterday_date: string;
+  today: LeadDashboardToday;
+  best_source: LeadDashboardSourceItem | null;
+  top_sources: LeadDashboardSourceItem[];
+  weekly: LeadDashboardWeekly;
+  modules?: LeadDashboardModuleItem[];
+}
+
+export interface LeadDashboardParams extends GlobalLeadQueryParams {
+  date?: string;
+  exclude_test?: boolean;
+  include_modules?: boolean;
+}
+
+export interface LeadDashboardResponse {
+  success: boolean;
+  message: string;
+  data: LeadDashboardData;
+  meta: {
+    module: string | null;
+    date: string;
+    exclude_test: boolean;
+    phone_mode: string;
+    name_mode: string;
+    request_id?: string;
+  };
 }
 
 export interface LeadFilterOptions {
@@ -181,6 +320,7 @@ export interface LeadQueryParams {
   per_page?: number;
   search?: string;
   exclude_search?: string;
+  exclude_test?: boolean;
   name?: string;
   phone?: string;
   phone_mode?: 'all' | 'unique' | 'duplicates_only';
@@ -317,6 +457,17 @@ export class LeadService {
   getBreakdown(params: LeadBreakdownParams): Observable<LeadBreakdownResponse> {
     return this.api.get<LeadBreakdownResponse>(
       API_ENDPOINTS.LEADS.BREAKDOWN,
+      this.cleanGlobalParams(params)
+    );
+  }
+
+  /**
+   * Dashboard summary endpoint (today's KPIs, best source, 7-day trend)
+   * GET /api/v1/leads/dashboard
+   */
+  getDashboard(params: LeadDashboardParams = {}): Observable<LeadDashboardResponse> {
+    return this.api.get<LeadDashboardResponse>(
+      API_ENDPOINTS.LEADS.DASHBOARD,
       this.cleanGlobalParams(params)
     );
   }
