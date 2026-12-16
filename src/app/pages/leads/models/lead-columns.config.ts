@@ -15,6 +15,8 @@ export const BACKEND_SORTABLE_COLUMNS = new Set([
   'class',
   'otp_validation',
   'utm_source',
+  'page_source',
+  'page_url',
 ]);
 
 export const FILTER_KEY_TO_PARAM_MAP: Record<string, string> = {
@@ -36,6 +38,10 @@ export const FILTER_KEY_TO_PARAM_MAP: Record<string, string> = {
   utm_campaign: 'utm_campaign',
   otp_validation: 'otp_validation',
   redirect_from: 'redirect_from',
+  page_sources: 'page_source',
+  page_source: 'page_source',
+  page_urls: 'page_url',
+  page_url: 'page_url',
   class_category: 'class_category',
 };
 
@@ -62,6 +68,8 @@ export const DEFAULT_LEAD_COLUMNS: ColumnConfig[] = [
   { key: 'utm_term', label: 'UTM Term', visible: false, optional: true },
   { key: 'redirect_from', label: 'Redirect From', visible: false, optional: true },
   { key: 'page_section', label: 'Page Section', visible: false, optional: true },
+  { key: 'page_source', label: 'Page Source', visible: true, optional: true },
+  { key: 'page_url', label: 'Page URL', visible: true, optional: true },
 ];
 
 export const DEFAULT_COL_WIDTHS: Record<string, number> = {
@@ -87,4 +95,6 @@ export const DEFAULT_COL_WIDTHS: Record<string, number> = {
   utm_term: 110,
   redirect_from: 130,
   page_section: 120,
+  page_source: 120,
+  page_url: 200,
 };

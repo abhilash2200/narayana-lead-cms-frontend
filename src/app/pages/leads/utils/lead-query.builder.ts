@@ -25,6 +25,10 @@ export const PREFERRED_FILTER_ORDER = [
   'reservation_types',
   'reservation_type',
   'redirect_from',
+  'page_sources',
+  'page_source',
+  'page_urls',
+  'page_url',
   'utm_sources',
   'utm_source',
   'utm_mediums',
@@ -38,6 +42,8 @@ export function formatFilterLabel(key: string): string {
   if (key === 'class_category') return 'Class Category';
   if (key === 'reservation_types' || key === 'reservation_type') return 'Reservation Type';
   if (key === 'redirect_from') return 'Redirect From';
+  if (key === 'page_sources' || key === 'page_source') return 'Page Source';
+  if (key === 'page_urls' || key === 'page_url') return 'Page URL';
   if (key.startsWith('utm_')) {
     const part = key.replace('utm_', '').replace(/s$/, '');
     return `UTM ${part.charAt(0).toUpperCase() + part.slice(1)}`;

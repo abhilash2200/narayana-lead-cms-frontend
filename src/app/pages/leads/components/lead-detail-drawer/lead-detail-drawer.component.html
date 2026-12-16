@@ -208,9 +208,17 @@
               <span class="text-slate-500 font-medium">Redirect From</span>
               <span class="font-semibold text-slate-700">{{ lead.redirect_from || '—' }}</span>
             </div>
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
               <span class="text-slate-500 font-medium">Page Section</span>
               <span class="font-semibold text-slate-700">{{ lead.page_section || '—' }}</span>
+            </div>
+            <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
+              <span class="text-slate-500 font-medium">Page Source</span>
+              <span class="font-semibold text-slate-700">{{ lead.page_source || '—' }}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500 font-medium">Page URL</span>
+              <span class="font-semibold text-slate-700 break-all">{{ lead.page_url || '—' }}</span>
             </div>
           </div>
         </div>

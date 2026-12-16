@@ -38,6 +38,8 @@ export interface LeadItem {
   utm_term?: string | null;
   redirect_from?: string;
   page_section?: string;
+  page_source?: string;
+  page_url?: string;
   city?: string;
   branch?: string;
   board?: string;
@@ -75,6 +77,8 @@ export type LeadBreakdownGroup =
   | 'reservation_type'
   | 'otp_validation'
   | 'redirect_from'
+  | 'page_source'
+  | 'page_url'
   | 'utm_source'
   | 'utm_medium'
   | 'utm_campaign'
@@ -157,6 +161,8 @@ export interface GlobalLeadQueryParams {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
+  page_source?: string;
+  page_url?: string;
   sort_by?:
     | 'id'
     | 'entrydate'
@@ -167,6 +173,8 @@ export interface GlobalLeadQueryParams {
     | 'class'
     | 'otp_validation'
     | 'utm_source'
+    | 'page_source'
+    | 'page_url'
     | string;
   sort_order?: 'asc' | 'desc';
   [key: string]: unknown;
@@ -301,6 +309,10 @@ export interface LeadFilterOptions {
   utm_medium?: string[];
   utm_campaigns?: string[];
   utm_campaign?: string[];
+  page_sources?: string[];
+  page_source?: string[];
+  page_urls?: string[];
+  page_url?: string[];
   otp_validation?: string[];
   [key: string]: string[] | undefined;
 }
@@ -338,7 +350,9 @@ export interface LeadQueryParams {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
-  sort_by?: 'id' | 'entrydate' | 'name' | 'phone' | 'city' | 'branch' | 'class' | 'otp_validation' | 'utm_source' | string;
+  page_source?: string;
+  page_url?: string;
+  sort_by?: 'id' | 'entrydate' | 'name' | 'phone' | 'city' | 'branch' | 'class' | 'otp_validation' | 'utm_source' | 'page_source' | 'page_url' | string;
   sort_order?: 'asc' | 'desc';
   [key: string]: unknown;
 }

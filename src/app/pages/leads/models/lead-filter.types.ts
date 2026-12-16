@@ -7,6 +7,8 @@ export interface BackendLeadFilters {
   class_category: string;
   reservation_type: string;
   redirect_from: string;
+  page_source: string;
+  page_url: string;
   utm_source: string;
   utm_medium: string;
   utm_campaign: string;

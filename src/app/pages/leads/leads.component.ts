@@ -90,7 +90,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
 
   backendFilters: BackendLeadFilters = {
     otp_validation: '', city: '', branch: '', class: '', board: '',
-    class_category: '', reservation_type: '', redirect_from: '',
+    class_category: '', reservation_type: '', redirect_from: '', page_source: '', page_url: '',
     utm_source: '', utm_medium: '', utm_campaign: '',
   };
 
