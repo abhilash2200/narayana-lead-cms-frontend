@@ -17,28 +17,16 @@ export function normalizeName(name?: string): string {
 }
 
 /**
- * Detects if a lead is a dummy or test record based on common keywords and test numbers.
+ * Detects if a lead is a test record by checking whether its text contains "test".
  */
 export function isTestLead(lead: LeadItem, testKeyword = 'test'): boolean {
-  const raw = testKeyword.trim().toLowerCase();
-  const defaultKeywords = ['test', 'demo', 'dummy', 'sample', 'testing', 'trial'];
-  const keywords = raw ? Array.from(new Set([raw, ...defaultKeywords])) : defaultKeywords;
+  const keyword = (testKeyword || 'test').trim().toLowerCase();
+  if (!keyword) return false;
 
   const name = (lead.name || '').toLowerCase();
   const email = (lead.parent_email || '').toLowerCase();
-  const phone = (lead.phone || '').trim();
 
-  const matchesWord = keywords.some(
-    (k) => name.includes(k) || email.includes(k)
-  );
-
-  const isDummyPhone =
-    /^([0-9])\1{9}$/.test(phone) ||
-    phone === '1234567890' ||
-    phone === '9876543210' ||
-    phone === '0123456789';
-
-  return matchesWord || isDummyPhone;
+  return name.includes(keyword) || email.includes(keyword);
 }
 
 /**
