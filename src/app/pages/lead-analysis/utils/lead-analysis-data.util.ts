@@ -22,9 +22,12 @@ const SUPPORTED_FILTER_KEYS: (keyof GlobalLeadQueryParams)[] = [
   'phone',
   'phone_mode',
   'name_mode',
+  'dedup_order',
   'date_from',
   'date_to',
   'redirect_from',
+  'page_source',
+  'page_url',
   'otp_validation',
   'city',
   'branch',
@@ -37,6 +40,22 @@ const SUPPORTED_FILTER_KEYS: (keyof GlobalLeadQueryParams)[] = [
   'utm_campaign',
 ];
 
+const MULTI_VALUE_FILTER_KEYS = new Set<string>([
+  'redirect_from',
+  'page_source',
+  'page_url',
+  'otp_validation',
+  'city',
+  'branch',
+  'board',
+  'class',
+  'class_category',
+  'reservation_type',
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+]);
+
 const CHIP_LABEL_MAP: Record<string, string> = {
   module: 'Module',
   search: 'Search',
@@ -46,9 +65,12 @@ const CHIP_LABEL_MAP: Record<string, string> = {
   phone: 'Exact Phone',
   phone_mode: 'Phone Mode',
   name_mode: 'Name Mode',
+  dedup_order: 'Dedup Order',
   date_from: 'From',
   date_to: 'To',
-  redirect_from: 'Page Source',
+  redirect_from: 'Redirect From',
+  page_source: 'Page Source',
+  page_url: 'Page URL',
   otp_validation: 'OTP',
   city: 'City',
   branch: 'Branch',
@@ -60,6 +82,20 @@ const CHIP_LABEL_MAP: Record<string, string> = {
   utm_medium: 'UTM Medium',
   utm_campaign: 'UTM Campaign',
 };
+
+function normalizeQueryArray(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return Array.from(
+      new Set(raw.map((v) => String(v).trim()).filter((v) => v.length > 0))
+    );
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    return Array.from(
+      new Set(raw.split(',').map((v) => v.trim()).filter((v) => v.length > 0))
+    );
+  }
+  return [];
+}
 
 /**
  * Parses ActivatedRoute queryParams into typed GlobalLeadQueryParams and display chips.
@@ -73,14 +109,35 @@ export function parseAnalysisQueryParams(rawParams: Record<string, unknown>): {
   const chips: ActiveFilterChip[] = [];
 
   for (const key of SUPPORTED_FILTER_KEYS) {
-    const raw = rawParams[key as string];
+    const keyStr = key as string;
+    if (MULTI_VALUE_FILTER_KEYS.has(keyStr)) {
+      const values = normalizeQueryArray(rawParams[`${keyStr}[]`] ?? rawParams[keyStr]);
+      if (values.length === 1) {
+        params[key] = values[0] as never;
+        chips.push({
+          key: keyStr,
+          label: CHIP_LABEL_MAP[keyStr] || keyStr,
+          value: values[0],
+        });
+      } else if (values.length > 1) {
+        (params as Record<string, unknown>)[`${keyStr}[]`] = values;
+        chips.push({
+          key: keyStr,
+          label: CHIP_LABEL_MAP[keyStr] || keyStr,
+          value: values.join(', '),
+        });
+      }
+      continue;
+    }
+
+    const raw = rawParams[keyStr];
     if (typeof raw === 'string' && raw.trim().length > 0) {
       const trimmed = raw.trim();
       if (key === 'module' && trimmed === 'all') continue;
       params[key] = trimmed as never;
       chips.push({
-        key: key as string,
-        label: CHIP_LABEL_MAP[key as string] || String(key),
+        key: keyStr,
+        label: CHIP_LABEL_MAP[keyStr] || keyStr,
         value: trimmed,
       });
     }

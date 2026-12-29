@@ -18,6 +18,7 @@ import {
   DateRangePickerComponent,
 } from '../../components/date-range-picker/date-range-picker.component';
 import { LeadDetailDrawerComponent } from '../leads/components/lead-detail-drawer/lead-detail-drawer.component';
+import { MultiSelectFilterComponent } from '../leads/components/multi-select-filter/multi-select-filter.component';
 import { ToastService } from '../../core/services/toast.service';
 import {
   GlobalLeadQueryParams,
@@ -59,6 +60,7 @@ import { exportLeadsToCsv } from './utils/lead-analysis-export.util';
     TopbarComponent,
     DateRangePickerComponent,
     LeadDetailDrawerComponent,
+    MultiSelectFilterComponent,
   ],
   templateUrl: './lead-analysis.component.html',
 })
@@ -101,19 +103,22 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     exclude_test: string;
     name: string;
     phone: string;
-    otp_validation: string;
+    otp_validation: string[];
     phone_mode: string;
     name_mode: string;
-    city: string;
-    branch: string;
-    board: string;
-    class: string;
-    class_category: string;
-    reservation_type: string;
-    redirect_from: string;
-    utm_source: string;
-    utm_medium: string;
-    utm_campaign: string;
+    dedup_order: '' | 'phone_first' | 'name_first';
+    city: string[];
+    branch: string[];
+    board: string[];
+    class: string[];
+    class_category: string[];
+    reservation_type: string[];
+    redirect_from: string[];
+    page_source: string[];
+    page_url: string[];
+    utm_source: string[];
+    utm_medium: string[];
+    utm_campaign: string[];
   } = {
     module: '',
     date_from: '',
@@ -123,19 +128,22 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     exclude_test: '',
     name: '',
     phone: '',
-    otp_validation: '',
+    otp_validation: [],
     phone_mode: '',
     name_mode: '',
-    city: '',
-    branch: '',
-    board: '',
-    class: '',
-    class_category: '',
-    reservation_type: '',
-    redirect_from: '',
-    utm_source: '',
-    utm_medium: '',
-    utm_campaign: '',
+    dedup_order: '',
+    city: [],
+    branch: [],
+    board: [],
+    class: [],
+    class_category: [],
+    reservation_type: [],
+    redirect_from: [],
+    page_source: [],
+    page_url: [],
+    utm_source: [],
+    utm_medium: [],
+    utm_campaign: [],
   };
 
   isLoading = false;
@@ -154,6 +162,8 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     { key: 'city', label: 'City' },
     { key: 'class', label: 'Class' },
     { key: 'board', label: 'Board' },
+    { key: 'page_source', label: 'Page Source' },
+    { key: 'page_url', label: 'Page URL' },
     { key: 'utm_source', label: 'UTM Source' },
     { key: 'otp_validation', label: 'OTP Status' },
     { key: 'day', label: 'Day-wise' },
@@ -243,8 +253,16 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
     return this.filterOptions.utm_campaigns || this.filterOptions.utm_campaign || [];
   }
 
+  get filterPageSourceOptions(): string[] {
+    return this.filterOptions.page_sources || this.filterOptions.page_source || [];
+  }
+
+  get filterPageUrlOptions(): string[] {
+    return this.filterOptions.page_urls || this.filterOptions.page_url || [];
+  }
+
   get activeAdvancedFilterCount(): number {
-    return [
+    const arrayFields = [
       this.filterForm.otp_validation,
       this.filterForm.city,
       this.filterForm.branch,
@@ -253,39 +271,111 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       this.filterForm.class_category,
       this.filterForm.reservation_type,
       this.filterForm.redirect_from,
+      this.filterForm.page_source,
+      this.filterForm.page_url,
       this.filterForm.utm_source,
       this.filterForm.utm_medium,
       this.filterForm.utm_campaign,
+    ].filter((arr) => arr.length > 0).length;
+
+    const textFields = [
       this.filterForm.name,
       this.filterForm.phone,
-      this.filterForm.exclude_search,
+      this.isExcludeTestActive ? '' : this.filterForm.exclude_search,
     ].filter((v) => (v || '').trim().length > 0).length;
+
+    return arrayFields + textFields;
   }
 
   get isExcludeTestActive(): boolean {
-    return this.filterForm.exclude_test === 'true';
+    return (
+      this.filterForm.exclude_search.trim().toLowerCase() === 'test' ||
+      this.filterForm.exclude_test === 'true'
+    );
   }
 
   toggleExcludeTest(): void {
-    this.filterForm.exclude_test = this.isExcludeTestActive ? '' : 'true';
+    if (this.isExcludeTestActive) {
+      this.filterForm.exclude_search = '';
+      this.filterForm.exclude_test = '';
+    } else {
+      this.filterForm.exclude_search = 'test';
+      this.filterForm.exclude_test = '';
+    }
     this.applyFilters();
   }
 
+  onPhoneModeFormChange(mode: string): void {
+    this.filterForm.phone_mode = mode;
+    if (!mode) {
+      this.filterForm.dedup_order = this.filterForm.name_mode ? 'name_first' : '';
+    } else if (!this.filterForm.name_mode) {
+      this.filterForm.dedup_order = 'phone_first';
+    }
+    this.applyFilters();
+  }
+
+  onNameModeFormChange(mode: string): void {
+    this.filterForm.name_mode = mode;
+    if (!mode) {
+      this.filterForm.dedup_order = this.filterForm.phone_mode ? 'phone_first' : '';
+    } else if (!this.filterForm.phone_mode) {
+      this.filterForm.dedup_order = 'name_first';
+    }
+    this.applyFilters();
+  }
+
+  onMultiFilterChange(
+    key:
+      | 'otp_validation'
+      | 'city'
+      | 'branch'
+      | 'board'
+      | 'class'
+      | 'class_category'
+      | 'reservation_type'
+      | 'redirect_from'
+      | 'page_source'
+      | 'page_url'
+      | 'utm_source'
+      | 'utm_medium'
+      | 'utm_campaign',
+    values: string[]
+  ): void {
+    this.filterForm[key] = values;
+    this.applyFilters();
+  }
+
+  onSingleFilterInput(
+    key: 'city' | 'branch' | 'board' | 'class' | 'page_source' | 'page_url' | 'utm_source' | 'utm_medium' | 'utm_campaign',
+    raw: string
+  ): void {
+    const items = raw
+      .split(',')
+      .map((v) => v.trim())
+      .filter((v) => v.length > 0);
+    this.filterForm[key] = Array.from(new Set(items));
+  }
+
   clearAdvancedFilters(): void {
-    this.filterForm.otp_validation = '';
-    this.filterForm.city = '';
-    this.filterForm.branch = '';
-    this.filterForm.board = '';
-    this.filterForm.class = '';
-    this.filterForm.class_category = '';
-    this.filterForm.reservation_type = '';
-    this.filterForm.redirect_from = '';
-    this.filterForm.utm_source = '';
-    this.filterForm.utm_medium = '';
-    this.filterForm.utm_campaign = '';
+    this.filterForm.otp_validation = [];
+    this.filterForm.city = [];
+    this.filterForm.branch = [];
+    this.filterForm.board = [];
+    this.filterForm.class = [];
+    this.filterForm.class_category = [];
+    this.filterForm.reservation_type = [];
+    this.filterForm.redirect_from = [];
+    this.filterForm.page_source = [];
+    this.filterForm.page_url = [];
+    this.filterForm.utm_source = [];
+    this.filterForm.utm_medium = [];
+    this.filterForm.utm_campaign = [];
     this.filterForm.name = '';
     this.filterForm.phone = '';
-    this.filterForm.exclude_search = '';
+    if (!this.isExcludeTestActive) {
+      this.filterForm.exclude_search = '';
+    }
     this.applyFilters();
   }
 
@@ -325,12 +415,23 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   }
 
   applyFilters(): void {
-    const queryParams: Record<string, string> = {};
-    const entries = Object.entries(this.filterForm) as [string, string][];
-    for (const [key, val] of entries) {
-      const trimmed = (val || '').trim();
-      if (trimmed.length > 0 && !(key === 'module' && trimmed === 'all')) {
-        queryParams[key] = trimmed;
+    const queryParams: Record<string, string | string[]> = {};
+    for (const [key, val] of Object.entries(this.filterForm)) {
+      if (Array.isArray(val)) {
+        const cleaned = val.map((v) => v.trim()).filter((v) => v.length > 0);
+        if (cleaned.length === 1) {
+          queryParams[key] = cleaned[0];
+        } else if (cleaned.length > 1) {
+          queryParams[`${key}[]`] = cleaned;
+        }
+      } else {
+        if (key === 'dedup_order' && (!this.filterForm.phone_mode || !this.filterForm.name_mode)) {
+          continue;
+        }
+        const trimmed = (val || '').trim();
+        if (trimmed.length > 0 && !(key === 'module' && trimmed === 'all')) {
+          queryParams[key] = trimmed;
+        }
       }
     }
 
@@ -342,7 +443,8 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
 
   removeFilterChip(key: string): void {
     if (key in this.filterForm) {
-      (this.filterForm as Record<string, string>)[key] = '';
+      const current = (this.filterForm as Record<string, unknown>)[key];
+      (this.filterForm as Record<string, unknown>)[key] = Array.isArray(current) ? [] : '';
       this.applyFilters();
     }
   }
@@ -359,19 +461,22 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       exclude_test: '',
       name: '',
       phone: '',
-      otp_validation: '',
+      otp_validation: [],
       phone_mode: '',
       name_mode: '',
-      city: '',
-      branch: '',
-      board: '',
-      class: '',
-      class_category: '',
-      reservation_type: '',
-      redirect_from: '',
-      utm_source: '',
-      utm_medium: '',
-      utm_campaign: '',
+      dedup_order: '',
+      city: [],
+      branch: [],
+      board: [],
+      class: [],
+      class_category: [],
+      reservation_type: [],
+      redirect_from: [],
+      page_source: [],
+      page_url: [],
+      utm_source: [],
+      utm_medium: [],
+      utm_campaign: [],
     };
     this.applyFilters();
   }
@@ -404,6 +509,17 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
   }
 
   private syncFormFromParams(params: GlobalLeadQueryParams): void {
+    const readMulti = (key: string): string[] => {
+      const raw = (params as Record<string, unknown>)[`${key}[]`] ?? (params as Record<string, unknown>)[key];
+      if (Array.isArray(raw)) {
+        return raw.map((v) => String(v).trim()).filter((v) => v.length > 0);
+      }
+      if (typeof raw === 'string' && raw.trim().length > 0) {
+        return raw.split(',').map((v) => v.trim()).filter((v) => v.length > 0);
+      }
+      return [];
+    };
+
     this.filterForm = {
       module: params.module || '',
       date_from: params.date_from || '',
@@ -413,19 +529,22 @@ export class LeadAnalysisComponent implements OnInit, OnDestroy {
       exclude_test: params.exclude_test ? String(params.exclude_test) : '',
       name: params.name || '',
       phone: params.phone || '',
-      otp_validation: params.otp_validation || '',
+      otp_validation: readMulti('otp_validation'),
       phone_mode: params.phone_mode || '',
       name_mode: params.name_mode || '',
-      city: params.city || '',
-      branch: params.branch || '',
-      board: params.board || '',
-      class: params.class || '',
-      class_category: params.class_category || '',
-      reservation_type: params.reservation_type || '',
-      redirect_from: params.redirect_from || '',
-      utm_source: params.utm_source || '',
-      utm_medium: params.utm_medium || '',
-      utm_campaign: params.utm_campaign || '',
+      dedup_order: (params.dedup_order as '' | 'phone_first' | 'name_first') || '',
+      city: readMulti('city'),
+      branch: readMulti('branch'),
+      board: readMulti('board'),
+      class: readMulti('class'),
+      class_category: readMulti('class_category'),
+      reservation_type: readMulti('reservation_type'),
+      redirect_from: readMulti('redirect_from'),
+      page_source: readMulti('page_source'),
+      page_url: readMulti('page_url'),
+      utm_source: readMulti('utm_source'),
+      utm_medium: readMulti('utm_medium'),
+      utm_campaign: readMulti('utm_campaign'),
     };
   }
 

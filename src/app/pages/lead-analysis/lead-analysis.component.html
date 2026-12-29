@@ -92,7 +92,7 @@
 
             <!-- PHONE MODE DROPDOWN -->
             <div class="relative inline-flex items-center">
-              <select [(ngModel)]="filterForm.phone_mode" (ngModelChange)="applyFilters()"
+              <select [ngModel]="filterForm.phone_mode" (ngModelChange)="onPhoneModeFormChange($event)"
                 class="h-8.5 appearance-none rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 text-xs font-semibold text-slate-700 shadow-2xs outline-none transition hover:bg-slate-50 focus:border-[#137cbc] focus:ring-1 focus:ring-[#137cbc]/20 cursor-pointer">
                 <option value="">Phone: All</option>
                 <option value="unique">Phone: Unique Only</option>
@@ -105,7 +105,7 @@
 
             <!-- NAME MODE DROPDOWN -->
             <div class="relative inline-flex items-center">
-              <select [(ngModel)]="filterForm.name_mode" (ngModelChange)="applyFilters()"
+              <select [ngModel]="filterForm.name_mode" (ngModelChange)="onNameModeFormChange($event)"
                 class="h-8.5 appearance-none rounded-lg border border-slate-200 bg-white pl-2.5 pr-7 text-xs font-semibold text-slate-700 shadow-2xs outline-none transition hover:bg-slate-50 focus:border-[#137cbc] focus:ring-1 focus:ring-[#137cbc]/20 cursor-pointer">
                 <option value="">Name: All</option>
                 <option value="unique">Name: Unique Only</option>
@@ -157,128 +157,77 @@
           <!-- COLLAPSIBLE MORE FILTERS PANEL -->
           @if (showMoreFilters) {
             <div class="border-t border-slate-200/80 bg-slate-50/80 -mx-4 -mb-4 mt-3 px-4 py-3 space-y-3 rounded-b-lg">
-              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">OTP Status</label>
-                  <select [(ngModel)]="filterForm.otp_validation" (ngModelChange)="applyFilters()"
-                    class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                    <option value="">All</option>
-                    <option value="VALID">VALID</option>
-                    <option value="INVALID">INVALID</option>
-                  </select>
-                </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">Attribute Filters:</span>
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">City</label>
-                  @if (filterCityOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.city" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Cities</option>
-                      @for (opt of filterCityOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.city" (keyup.enter)="applyFilters()" placeholder="City"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                <app-multi-select-filter
+                  label="OTP Status"
+                  [options]="['VALID', 'INVALID']"
+                  [selected]="filterForm.otp_validation"
+                  (selectedChange)="onMultiFilterChange('otp_validation', $event)" />
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Branch</label>
-                  @if (filterBranchOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.branch" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Branches</option>
-                      @for (opt of filterBranchOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.branch" (keyup.enter)="applyFilters()" placeholder="Branch"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                @if (filterCityOptions.length > 0) {
+                  <app-multi-select-filter label="City" [options]="filterCityOptions" [selected]="filterForm.city" (selectedChange)="onMultiFilterChange('city', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.city.join(', ')" (ngModelChange)="onSingleFilterInput('city', $event)" (keyup.enter)="applyFilters()" placeholder="City (comma-sep)"
+                    class="h-8 w-32 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Board</label>
-                  @if (filterBoardOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.board" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Boards</option>
-                      @for (opt of filterBoardOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.board" (keyup.enter)="applyFilters()" placeholder="Board"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                @if (filterBranchOptions.length > 0) {
+                  <app-multi-select-filter label="Branch" [options]="filterBranchOptions" [selected]="filterForm.branch" (selectedChange)="onMultiFilterChange('branch', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.branch.join(', ')" (ngModelChange)="onSingleFilterInput('branch', $event)" (keyup.enter)="applyFilters()" placeholder="Branch (comma-sep)"
+                    class="h-8 w-32 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Class</label>
-                  @if (filterClassOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.class" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Classes</option>
-                      @for (opt of filterClassOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.class" (keyup.enter)="applyFilters()" placeholder="Class"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                @if (filterBoardOptions.length > 0) {
+                  <app-multi-select-filter label="Board" [options]="filterBoardOptions" [selected]="filterForm.board" (selectedChange)="onMultiFilterChange('board', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.board.join(', ')" (ngModelChange)="onSingleFilterInput('board', $event)" (keyup.enter)="applyFilters()" placeholder="Board"
+                    class="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">UTM Source</label>
-                  @if (filterUtmSourceOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.utm_source" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Sources</option>
-                      @for (opt of filterUtmSourceOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.utm_source" (keyup.enter)="applyFilters()" placeholder="UTM Source"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                @if (filterClassOptions.length > 0) {
+                  <app-multi-select-filter label="Class" [options]="filterClassOptions" [selected]="filterForm.class" (selectedChange)="onMultiFilterChange('class', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.class.join(', ')" (ngModelChange)="onSingleFilterInput('class', $event)" (keyup.enter)="applyFilters()" placeholder="Class"
+                    class="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">UTM Medium</label>
-                  @if (filterUtmMediumOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.utm_medium" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Mediums</option>
-                      @for (opt of filterUtmMediumOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.utm_medium" (keyup.enter)="applyFilters()" placeholder="UTM Medium"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                @if (filterPageSourceOptions.length > 0) {
+                  <app-multi-select-filter label="Page Source" [options]="filterPageSourceOptions" [selected]="filterForm.page_source" (selectedChange)="onMultiFilterChange('page_source', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.page_source.join(', ')" (ngModelChange)="onSingleFilterInput('page_source', $event)" (keyup.enter)="applyFilters()" placeholder="Page Source"
+                    class="h-8 w-32 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
 
-                <div>
-                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">UTM Campaign</label>
-                  @if (filterUtmCampaignOptions.length > 0) {
-                    <select [(ngModel)]="filterForm.utm_campaign" (ngModelChange)="applyFilters()"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-[#137cbc] focus:outline-none">
-                      <option value="">All Campaigns</option>
-                      @for (opt of filterUtmCampaignOptions; track opt) {
-                        <option [value]="opt">{{ opt }}</option>
-                      }
-                    </select>
-                  } @else {
-                    <input type="text" [(ngModel)]="filterForm.utm_campaign" (keyup.enter)="applyFilters()" placeholder="UTM Campaign"
-                      class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
-                  }
-                </div>
+                @if (filterPageUrlOptions.length > 0) {
+                  <app-multi-select-filter label="Page URL" [options]="filterPageUrlOptions" [selected]="filterForm.page_url" (selectedChange)="onMultiFilterChange('page_url', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.page_url.join(', ')" (ngModelChange)="onSingleFilterInput('page_url', $event)" (keyup.enter)="applyFilters()" placeholder="Page URL"
+                    class="h-8 w-36 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
+
+                @if (filterUtmSourceOptions.length > 0) {
+                  <app-multi-select-filter label="UTM Source" [options]="filterUtmSourceOptions" [selected]="filterForm.utm_source" (selectedChange)="onMultiFilterChange('utm_source', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.utm_source.join(', ')" (ngModelChange)="onSingleFilterInput('utm_source', $event)" (keyup.enter)="applyFilters()" placeholder="UTM Source"
+                    class="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
+
+                @if (filterUtmMediumOptions.length > 0) {
+                  <app-multi-select-filter label="UTM Medium" [options]="filterUtmMediumOptions" [selected]="filterForm.utm_medium" (selectedChange)="onMultiFilterChange('utm_medium', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.utm_medium.join(', ')" (ngModelChange)="onSingleFilterInput('utm_medium', $event)" (keyup.enter)="applyFilters()" placeholder="UTM Medium"
+                    class="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
+
+                @if (filterUtmCampaignOptions.length > 0) {
+                  <app-multi-select-filter label="UTM Campaign" [options]="filterUtmCampaignOptions" [selected]="filterForm.utm_campaign" (selectedChange)="onMultiFilterChange('utm_campaign', $event)" />
+                } @else {
+                  <input type="text" [ngModel]="filterForm.utm_campaign.join(', ')" (ngModelChange)="onSingleFilterInput('utm_campaign', $event)" (keyup.enter)="applyFilters()" placeholder="UTM Campaign"
+                    class="h-8 w-32 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-[#137cbc] focus:outline-none" />
+                }
               </div>
 
               <!-- EXACT DUPLICATE SEARCH (NAME / PHONE) & CUSTOM EXCLUDE -->
