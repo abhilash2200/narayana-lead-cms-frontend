@@ -488,12 +488,12 @@ export class LeadService {
     );
   }
 
-  private cleanGlobalParams(params: Record<string, unknown>): Record<string, string> {
-    const cleaned: Record<string, string> = {};
+  private cleanGlobalParams(params: Record<string, unknown>): Record<string, unknown> {
+    const cleaned: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(params)) {
       if (value === undefined || value === null || value === '') continue;
       if (key === 'module' && (value === 'all' || value === '__ALL__')) continue;
-      cleaned[key] = String(value);
+      cleaned[key] = Array.isArray(value) ? value : String(value);
     }
     return cleaned;
   }
@@ -512,5 +512,16 @@ export class LeadService {
    */
   exportLeads(params: LeadQueryParams): Observable<Blob> {
     return this.api.getBlob(API_ENDPOINTS.LEADS.EXPORT, params);
+  }
+
+  /**
+   * Export cross-module leads as CSV (module optional)
+   * GET /api/v1/backend/leads/query/export
+   */
+  exportQueryLeads(params: GlobalLeadQueryParams): Observable<Blob> {
+    return this.api.getBlob(
+      API_ENDPOINTS.LEADS.QUERY_EXPORT,
+      this.cleanGlobalParams(params)
+    );
   }
 }

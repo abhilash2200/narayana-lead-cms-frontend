@@ -79,14 +79,10 @@ export function executeLeadExport(
   delete exportParams.per_page;
 
   if (!moduleKey || moduleKey === ALL_MODULES_KEY) {
-    return fetchAllQueryLeads(leadService, exportParams).subscribe({
-      next: (leads) => {
-        if (leads.length === 0) {
-          onError(new Error('No leads available to export.'));
-          return;
-        }
+    return leadService.exportQueryLeads(exportParams).subscribe({
+      next: (blob) => {
         const filename = `leads_all_modules_${new Date().toISOString().split('T')[0]}.csv`;
-        exportLeadsToCsv(leads, filename);
+        downloadBlobAsFile(blob, filename);
         onSuccess();
       },
       error: (err) => onError(err),
