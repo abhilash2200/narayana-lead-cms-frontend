@@ -76,6 +76,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   exactPhone = '';
   phoneMode: 'all' | 'unique' | 'duplicates_only' = 'all';
   nameMode: 'all' | 'unique' | 'duplicates_only' = 'all';
+  dedupOrder: 'phone_first' | 'name_first' = 'phone_first';
   dateFrom = '';
   dateTo = '';
   perPage = 25;
@@ -345,7 +346,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   buildParams(): LeadQueryParams {
     return constructLeadQueryParams({
       selectedModuleKey: this.selectedModuleKey, currentPage: this.currentPage, perPage: this.perPage,
-      phoneMode: this.phoneMode, nameMode: this.nameMode, searchTerm: this.searchTerm,
+      phoneMode: this.phoneMode, nameMode: this.nameMode, dedupOrder: this.dedupOrder, searchTerm: this.searchTerm,
       excludeSearchTerm: this.excludeSearchTerm, exactName: this.exactName, exactPhone: this.exactPhone,
       dateFrom: this.dateFrom, dateTo: this.dateTo, sortKey: this.sortKey, sortOrder: this.sortOrder,
       backendFilters: this.backendFilters,
@@ -389,6 +390,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
     this.searchTerm = this.excludeSearchTerm = this.exactName = this.exactPhone = this.dateFrom = this.dateTo = '';
     this.excludeTest = false;
     this.phoneMode = this.nameMode = 'all';
+    this.dedupOrder = 'phone_first';
     this.sortKey = 'id';
     this.sortOrder = 'desc';
     this.resetBackendFilters();
@@ -419,26 +421,25 @@ export class LeadsComponent implements OnInit, OnDestroy {
   get duplicateLeadsCount(): number { return computeDuplicatePhoneLeadsCount(this.leads); }
   get duplicateNamesCount(): number { return computeDuplicateNameLeadsCount(this.leads); }
 
-  private resolveModeConflict(changed: 'phone' | 'name'): void {
-    if (this.phoneMode === 'all' || this.nameMode === 'all' || this.phoneMode === this.nameMode) return;
-    if (changed === 'phone') {
-      this.nameMode = 'all';
-      this.toastService.info('Reset Name mode to All (cannot combine Unique and Duplicates Only).');
-    } else {
-      this.phoneMode = 'all';
-      this.toastService.info('Reset Phone mode to All (cannot combine Unique and Duplicates Only).');
-    }
-  }
-
   onPhoneModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
-    if (mode) this.phoneMode = mode;
-    this.resolveModeConflict('phone');
+    const next = mode ?? this.phoneMode;
+    this.phoneMode = next;
+    if (next === 'all') {
+      this.dedupOrder = this.nameMode !== 'all' ? 'name_first' : 'phone_first';
+    } else if (this.nameMode === 'all') {
+      this.dedupOrder = 'phone_first';
+    }
     this.onFilterTrigger();
   }
 
   onNameModeChange(mode?: 'all' | 'unique' | 'duplicates_only'): void {
-    if (mode) this.nameMode = mode;
-    this.resolveModeConflict('name');
+    const next = mode ?? this.nameMode;
+    this.nameMode = next;
+    if (next === 'all') {
+      this.dedupOrder = this.phoneMode !== 'all' ? 'phone_first' : 'phone_first';
+    } else if (this.phoneMode === 'all') {
+      this.dedupOrder = 'name_first';
+    }
     this.onFilterTrigger();
   }
 

@@ -96,6 +96,7 @@ export function constructLeadQueryParams(options: {
   perPage: number;
   phoneMode: string;
   nameMode?: string;
+  dedupOrder?: 'phone_first' | 'name_first';
   searchTerm?: string;
   excludeSearchTerm?: string;
   exactName?: string;
@@ -112,6 +113,10 @@ export function constructLeadQueryParams(options: {
     phone_mode: options.phoneMode,
     name_mode: options.nameMode || 'all',
   };
+
+  if (options.phoneMode !== 'all' && options.nameMode && options.nameMode !== 'all') {
+    params['dedup_order'] = options.dedupOrder || 'phone_first';
+  }
 
   if (options.selectedModuleKey && options.selectedModuleKey !== ALL_MODULES_KEY) {
     params['module'] = options.selectedModuleKey;
@@ -172,6 +177,7 @@ export function computeHasActiveFilters(state: {
   exactPhone: string;
   phoneMode: string;
   nameMode?: string;
+  dedupOrder?: 'phone_first' | 'name_first';
   dateFrom: string;
   dateTo: string;
   activeBackendFilterCount: number;
@@ -218,6 +224,7 @@ export function hasDataFilterCriteria(state: {
   exactPhone: string;
   phoneMode: string;
   nameMode?: string;
+  dedupOrder?: 'phone_first' | 'name_first';
   dateFrom: string;
   dateTo: string;
   activeBackendFilterCount: number;

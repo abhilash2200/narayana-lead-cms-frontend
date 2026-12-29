@@ -148,6 +148,7 @@ export interface GlobalLeadQueryParams {
   phone?: string;
   phone_mode?: 'all' | 'unique' | 'duplicates_only';
   name_mode?: 'all' | 'unique' | 'duplicates_only';
+  dedup_order?: 'phone_first' | 'name_first';
   date_from?: string;
   date_to?: string;
   redirect_from?: string;
@@ -337,6 +338,7 @@ export interface LeadQueryParams {
   phone?: string;
   phone_mode?: 'all' | 'unique' | 'duplicates_only';
   name_mode?: 'all' | 'unique' | 'duplicates_only';
+  dedup_order?: 'phone_first' | 'name_first';
   date_from?: string;
   date_to?: string;
   redirect_from?: string;

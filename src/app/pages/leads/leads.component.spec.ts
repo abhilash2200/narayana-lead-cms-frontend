@@ -578,9 +578,14 @@ describe('LeadsComponent', () => {
       component.selectedModuleKey = component.allModulesKey;
       component.searchTerm = 'Rahul';
       expect(component.buildParams().module).toBeUndefined();
-      component.phoneMode = 'unique';
+      component.onPhoneModeChange('unique');
       component.onNameModeChange('duplicates_only');
-      expect(component.phoneMode).toBe('all');
+      expect(component.phoneMode).toBe('unique');
+      expect(component.nameMode).toBe('duplicates_only');
+      expect(component.buildParams().dedup_order).toBe('phone_first');
+      component.onPhoneModeChange('all');
+      component.onPhoneModeChange('unique');
+      expect(component.buildParams().dedup_order).toBe('name_first');
       component.resetFilters();
       component.navigateToBranchAnalysis();
       expect(navSpy).not.toHaveBeenCalled();
