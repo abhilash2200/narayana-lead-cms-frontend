@@ -17,6 +17,7 @@ import { ALL_MODULES_KEY, buildAdvancedFilterGroups, buildAnalysisRouteQueryPara
 import { computeDisplayedPages, computeSerialNumber, executeLeadExport, extractCellValue } from './utils/lead-table.util';
 import { LeadDetailDrawerComponent } from './components/lead-detail-drawer/lead-detail-drawer.component';
 import { LeadColumnsDropdownComponent } from './components/lead-columns-dropdown/lead-columns-dropdown.component';
+import { MultiSelectFilterComponent } from './components/multi-select-filter/multi-select-filter.component';
 import { LeadDataCoordinator } from './services/lead-data.coordinator';
 
 export type { ColumnConfig, BackendLeadFilters, DynamicFilterOptionGroup };
@@ -25,7 +26,7 @@ export type { ColumnConfig, BackendLeadFilters, DynamicFilterOptionGroup };
   selector: 'app-leads',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, TopbarComponent, SidebarComponent, DateRangePickerComponent, LeadDetailDrawerComponent, LeadColumnsDropdownComponent],
+  imports: [CommonModule, FormsModule, TopbarComponent, SidebarComponent, DateRangePickerComponent, LeadDetailDrawerComponent, LeadColumnsDropdownComponent, MultiSelectFilterComponent],
   templateUrl: './leads.component.html',
 })
 export class LeadsComponent implements OnInit, OnDestroy {
@@ -90,9 +91,9 @@ export class LeadsComponent implements OnInit, OnDestroy {
   showMoreFilters = false;
 
   backendFilters: BackendLeadFilters = {
-    otp_validation: '', city: '', branch: '', class: '', board: '',
-    class_category: '', reservation_type: '', redirect_from: '', page_source: '', page_url: '',
-    utm_source: '', utm_medium: '', utm_campaign: '',
+    otp_validation: [], city: [], branch: [], class: [], board: [],
+    class_category: [], reservation_type: [], redirect_from: [], page_source: [], page_url: [],
+    utm_source: [], utm_medium: [], utm_campaign: [],
   };
 
   readonly backendSortableColumns = BACKEND_SORTABLE_COLUMNS;
@@ -308,7 +309,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
           this.filterOptions = response.data;
           for (const key of Object.keys(response.data)) {
             if (!(key in this.backendFilters)) {
-              this.backendFilters[key] = '';
+              this.backendFilters[key] = [];
             }
           }
         }
@@ -376,11 +377,11 @@ export class LeadsComponent implements OnInit, OnDestroy {
   onBackendFilterChange(): void { this.onFilterTrigger(); }
 
   resetBackendFilters(): void {
-    Object.keys(this.backendFilters).forEach((k) => (this.backendFilters[k] = ''));
+    Object.keys(this.backendFilters).forEach((k) => (this.backendFilters[k] = []));
   }
 
   resetAdvancedFilters(): void {
-    Object.keys(this.backendFilters).forEach((k) => { if (!this.primaryFilterKeys.has(k)) this.backendFilters[k] = ''; });
+    Object.keys(this.backendFilters).forEach((k) => { if (!this.primaryFilterKeys.has(k)) this.backendFilters[k] = []; });
     this.exactName = '';
     this.exactPhone = '';
     this.excludeSearchTerm = '';
@@ -469,10 +470,15 @@ export class LeadsComponent implements OnInit, OnDestroy {
   getUtmSourceCount(lead: LeadItem): number { return getLeadUtmSourceCount(lead, this.utmSourceCounts); }
   getClassCount(lead: LeadItem): number { return getLeadClassCount(lead, this.classCounts); }
 
+  onMultiFilterChange(key: string, values: string[]): void {
+    this.backendFilters[key] = values;
+    this.onFilterTrigger();
+  }
+
   filterByClass(className?: string, event?: MouseEvent): void {
     event?.stopPropagation();
     if (!className) return;
-    this.backendFilters.class = className.trim();
+    this.backendFilters.class = [className.trim()];
     this.onFilterTrigger();
     this.toastService.info(`Filtered by class: ${className.trim()}`);
   }
@@ -480,7 +486,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   filterByBranch(branch?: string, event?: MouseEvent): void {
     event?.stopPropagation();
     if (!branch) return;
-    this.backendFilters.branch = branch.trim();
+    this.backendFilters.branch = [branch.trim()];
     this.onFilterTrigger();
     this.toastService.info(`Filtered by branch: ${branch.trim()}`);
   }
@@ -488,7 +494,7 @@ export class LeadsComponent implements OnInit, OnDestroy {
   filterByUtmSource(source?: string, event?: MouseEvent): void {
     event?.stopPropagation();
     if (!source) return;
-    this.backendFilters.utm_source = source.trim();
+    this.backendFilters.utm_source = [source.trim()];
     this.onFilterTrigger();
     this.toastService.info(`Filtered by UTM source: ${source.trim()}`);
   }

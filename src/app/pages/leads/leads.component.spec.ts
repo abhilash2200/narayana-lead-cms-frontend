@@ -29,12 +29,12 @@ describe('LeadsComponent', () => {
 
   describe('Backend Filter State & Dynamic Options', () => {
     it('should initialize with empty backendFilters', () => {
-      expect(component.backendFilters.otp_validation).toBe('');
-      expect(component.backendFilters.city).toBe('');
-      expect(component.backendFilters.branch).toBe('');
-      expect(component.backendFilters.class).toBe('');
-      expect(component.backendFilters.board).toBe('');
-      expect(component.backendFilters.utm_source).toBe('');
+      expect(component.backendFilters.otp_validation).toEqual([]);
+      expect(component.backendFilters.city).toEqual([]);
+      expect(component.backendFilters.branch).toEqual([]);
+      expect(component.backendFilters.class).toEqual([]);
+      expect(component.backendFilters.board).toEqual([]);
+      expect(component.backendFilters.utm_source).toEqual([]);
       expect(component.excludeSearchTerm).toBe('');
       expect(component.exactName).toBe('');
       expect(component.exactPhone).toBe('');
@@ -43,8 +43,8 @@ describe('LeadsComponent', () => {
     });
 
     it('should correctly count active backend filters and reflect in hasActiveFilters', () => {
-      component.backendFilters.city = 'Kolkata';
-      component.backendFilters.otp_validation = 'VALID';
+      component.backendFilters.city = ['Kolkata', 'Howrah'];
+      component.backendFilters.otp_validation = ['VALID'];
       expect(component.activeBackendFilterCount).toBe(2);
       expect(component.hasActiveFilters).toBe(true);
     });
@@ -55,8 +55,8 @@ describe('LeadsComponent', () => {
       component.excludeSearchTerm = 'test';
       component.exactName = 'Test Parent';
       component.exactPhone = '9876543210';
-      component.backendFilters['cities'] = 'Kolkata'; // mapped to 'city'
-      component.backendFilters['boards'] = 'CBSE'; // mapped to 'board'
+      component.backendFilters['cities'] = ['Kolkata', 'Howrah']; // mapped to 'city[]'
+      component.backendFilters['boards'] = ['CBSE']; // mapped to 'board'
 
       const params = (component as any).buildParams();
       expect(params['search']).toBe('Animesh');
@@ -128,7 +128,7 @@ describe('LeadsComponent', () => {
       expect('stream' in component.backendFilters).toBe(true);
 
       // Set value for new filter
-      component.backendFilters['stream'] = 'Science';
+      component.backendFilters['stream'] = ['Science'];
       expect(component.activeAdvancedFilterCount).toBe(1);
 
       const params = (component as any).buildParams();
@@ -136,7 +136,7 @@ describe('LeadsComponent', () => {
 
       // Reset advanced filters
       component.resetAdvancedFilters();
-      expect(component.backendFilters['stream']).toBe('');
+      expect(component.backendFilters['stream']).toEqual([]);
       expect(component.activeAdvancedFilterCount).toBe(0);
     });
 
@@ -155,7 +155,7 @@ describe('LeadsComponent', () => {
       component.exactPhone = '9876543210';
       component.dateFrom = '2026-03-01';
       component.dateTo = '2026-03-05';
-      component.backendFilters.city = 'Kolkata';
+      component.backendFilters.city = ['Kolkata'];
       component.sortKey = 'name';
       component.sortOrder = 'asc';
       expect(component.hasActiveFilters).toBe(true);

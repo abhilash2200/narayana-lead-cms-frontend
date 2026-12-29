@@ -131,9 +131,17 @@ export function constructLeadQueryParams(options: {
   if (options.sortKey) params['sort_by'] = options.sortKey;
   if (options.sortOrder) params['sort_order'] = options.sortOrder;
 
-  for (const [key, val] of Object.entries(options.backendFilters)) {
-    if (typeof val === 'string' && val.trim().length > 0) {
-      const paramKey = FILTER_KEY_TO_PARAM_MAP[key] || key;
+  for (const [key, rawVal] of Object.entries(options.backendFilters)) {
+    const paramKey = FILTER_KEY_TO_PARAM_MAP[key] || key;
+    const val = rawVal as string | string[];
+    if (Array.isArray(val)) {
+      const cleaned = val.map((v) => v.trim()).filter((v) => v.length > 0);
+      if (cleaned.length === 1) {
+        params[paramKey] = cleaned[0];
+      } else if (cleaned.length > 1) {
+        params[`${paramKey}[]`] = cleaned;
+      }
+    } else if (typeof val === 'string' && val.trim().length > 0) {
       params[paramKey] = val.trim();
     }
   }
@@ -141,14 +149,19 @@ export function constructLeadQueryParams(options: {
   return params as LeadQueryParams;
 }
 
+function hasFilterSelection(val: string | string[] | undefined): boolean {
+  if (Array.isArray(val)) {
+    return val.some((v) => v.trim().length > 0);
+  }
+  return typeof val === 'string' && val.trim().length > 0;
+}
+
 export function computeActiveBackendFilterCount(
   backendFilters: BackendLeadFilters,
   exactName: string,
   exactPhone: string
 ): number {
-  const filterCount = Object.values(backendFilters).filter(
-    (v) => typeof v === 'string' && v.trim().length > 0
-  ).length;
+  const filterCount = Object.values(backendFilters).filter(hasFilterSelection).length;
   return filterCount + (exactName.trim() ? 1 : 0) + (exactPhone.trim() ? 1 : 0);
 }
 
@@ -161,7 +174,7 @@ export function computeActiveAdvancedFilterCount(
   excludeTest: boolean
 ): number {
   const backendCount = Object.entries(backendFilters).filter(
-    ([k, v]) => !primaryFilterKeys.has(k) && typeof v === 'string' && v.trim().length > 0
+    ([k, v]) => !primaryFilterKeys.has(k) && hasFilterSelection(v)
   ).length;
   const exactNameCount = exactName.trim() ? 1 : 0;
   const exactPhoneCount = exactPhone.trim() ? 1 : 0;
